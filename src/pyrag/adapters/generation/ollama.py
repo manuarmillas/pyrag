@@ -1,9 +1,9 @@
 """OllamaGenerator: GeneratorPort adapter using httpx.AsyncClient."""
 from __future__ import annotations
 
-import httpx
+from typing import Any
 
-from pyrag.core.errors import PipelineError
+from pyrag.core.errors import MissingDependencyError, PipelineError
 
 _DEFAULT_BASE_URL = "http://localhost:11434"
 _DEFAULT_MODEL = "llama3.2"
@@ -13,8 +13,11 @@ _DEFAULT_SYSTEM_PROMPT = "You are a helpful RAG assistant."
 class OllamaGenerator:
     """Implements GeneratorPort using the Ollama /api/generate REST endpoint.
 
-    Pass an explicit ``client`` to control lifecycle (e.g. in tests).
-    When ``client`` is None, an internal client is created with ``base_url``.
+    The ``httpx`` package is imported lazily inside the constructor so that
+    the module does not depend on it at import time.  Pass an explicit
+    ``client`` to bypass the import entirely (useful for unit tests).
+    When a client is provided, ``httpx`` is still imported to enable
+    exception handling in request methods; it is cached as ``self._httpx``.
     Injected clients are never closed by this adapter.
     Streaming is always disabled (``stream: false``).
     """
@@ -26,13 +29,29 @@ class OllamaGenerator:
         base_url: str = _DEFAULT_BASE_URL,
         system_prompt: str = _DEFAULT_SYSTEM_PROMPT,
         temperature: float = 0.0,
-        client: httpx.AsyncClient | None = None,
+        client: Any | None = None,
     ) -> None:
         self._model = model
         self._base_url = base_url
         self._system_prompt = system_prompt
         self._temperature = temperature
-        self._client = client if client is not None else httpx.AsyncClient(base_url=base_url)
+        if client is not None:
+            self._client = client
+            try:
+                import httpx as _httpx
+                self._httpx = _httpx
+            except ImportError:
+                self._httpx = None  # type: ignore[assignment]
+        else:
+            try:
+                import httpx as _httpx
+            except ImportError as exc:
+                raise MissingDependencyError(
+                    "httpx is required to use OllamaGenerator. "
+                    "Install it with: pip install 'pyrag[ollama]'"
+                ) from exc
+            self._httpx = _httpx
+            self._client = _httpx.AsyncClient(base_url=base_url)
 
     async def generate(self, query: str, context: list[str]) -> str:
         """Generate a response given a query and context passages."""
@@ -47,6 +66,7 @@ class OllamaGenerator:
             "options": {"temperature": self._temperature},
         }
 
+        _httpx = self._httpx
         try:
             response = await self._client.post("/api/generate", json=payload)
             response.raise_for_status()
@@ -57,11 +77,11 @@ class OllamaGenerator:
             return result
         except PipelineError:
             raise
-        except httpx.RequestError as exc:
-            raise PipelineError(f"Ollama request failed: {exc}") from exc
-        except httpx.HTTPStatusError as exc:
-            raise PipelineError(
-                f"Ollama returned HTTP {exc.response.status_code}: {exc.response.text[:200]}"
-            ) from exc
         except Exception as exc:
+            if _httpx is not None and isinstance(exc, _httpx.RequestError):
+                raise PipelineError(f"Ollama request failed: {exc}") from exc
+            if _httpx is not None and isinstance(exc, _httpx.HTTPStatusError):
+                raise PipelineError(
+                    f"Ollama returned HTTP {exc.response.status_code}: {exc.response.text[:200]}"
+                ) from exc
             raise PipelineError(f"invalid Ollama response: {exc}") from exc

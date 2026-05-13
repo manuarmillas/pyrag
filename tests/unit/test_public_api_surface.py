@@ -392,18 +392,16 @@ def test_facade_default_embedder_is_local_embedder() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_firestore_vector_store_module_raises_import_error_when_google_absent() -> None:
-    """Importing FirestoreVectorStore when google-cloud-firestore is absent raises ImportError.
+def test_firestore_vector_store_module_imports_cleanly_when_google_absent() -> None:
+    """pyrag.adapters.stores.firestore must import cleanly even when google-cloud-firestore is absent.
 
-    FirestoreVectorStore uses eager module-level imports, so the ImportError surfaces
-    at import time, not at instantiation time.  This verifies the documented
-    optional-dependency error path for the Firestore adapter.
+    After beta-optional-deps-hardening: FirestoreVectorStore uses lazy constructor imports,
+    so the module itself must be importable even when Google deps are masked.
+    Failure moves to instantiation time.
     """
     import sys
     import importlib
     import unittest.mock as mock
-
-    import pytest
 
     # Mask all google.cloud.firestore-related modules to simulate the package being absent
     google_mods = {
@@ -419,17 +417,31 @@ def test_firestore_vector_store_module_raises_import_error_when_google_absent() 
         "google.cloud": None,
     })
 
-    # Also unload the adapter module so it re-imports under our patch
     firestore_mod_key = "pyrag.adapters.stores.firestore"
     original_mod = sys.modules.pop(firestore_mod_key, None)
 
-    with mock.patch.dict(sys.modules, google_mods):
-        with pytest.raises(ImportError):
-            importlib.import_module(firestore_mod_key)
+    try:
+        with mock.patch.dict(sys.modules, google_mods):
+            # Module import must NOT raise — lazy design
+            mod = importlib.import_module(firestore_mod_key)
+            assert hasattr(mod, "FirestoreVectorStore"), "FirestoreVectorStore must be accessible"
 
-    # Restore original module so other tests aren't affected
-    if original_mod is not None:
-        sys.modules[firestore_mod_key] = original_mod
+        # Verify instantiation fails with MissingDependencyError
+        from pyrag.core.errors import MissingDependencyError
+        from unittest.mock import MagicMock
+
+        # Re-unload to test under masked deps
+        sys.modules.pop(firestore_mod_key, None)
+        with mock.patch.dict(sys.modules, google_mods):
+            mod2 = importlib.import_module(firestore_mod_key)
+            import pytest
+            with pytest.raises(MissingDependencyError, match="pyrag\\[firestore\\]"):
+                mod2.FirestoreVectorStore(client=MagicMock())
+    finally:
+        if original_mod is not None:
+            sys.modules[firestore_mod_key] = original_mod
+        elif firestore_mod_key in sys.modules:
+            del sys.modules[firestore_mod_key]
 
 
 # ---------------------------------------------------------------------------

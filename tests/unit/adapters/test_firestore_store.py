@@ -1,7 +1,9 @@
 """Firestore adapter tests — strict TDD RED phase (tasks 1.3 / 3.x)."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+import sys
+import importlib
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -34,23 +36,86 @@ def _make_store(client=None, collection: str = "vectors"):
 
 
 # ---------------------------------------------------------------------------
-# Task 1.3a: Missing dependency guard
+# Task 1.3: Missing dependency guard (UPDATED — constructor-time, not import-time)
 # ---------------------------------------------------------------------------
 
-def test_firestore_store_raises_import_error_when_dependency_missing() -> None:
-    """ImportError with firestore extra message when google-cloud-firestore absent."""
-    with patch.dict("sys.modules", {"google.cloud.firestore": None, "google.cloud": None,
-                                    "google": None}):
-        import importlib
-        import sys
+def test_firestore_module_imports_cleanly_when_google_deps_absent() -> None:
+    """pyrag.adapters.stores.firestore must import without raising when google-cloud-firestore is masked."""
+    mod_key = "pyrag.adapters.stores.firestore"
+    original = sys.modules.pop(mod_key, None)
+    google_mask = {
+        "google.cloud.firestore": None,
+        "google.cloud.firestore_v1": None,
+        "google.cloud.firestore_v1.vector": None,
+        "google.cloud.firestore_v1.base_vector_query": None,
+        "google.cloud": None,
+    }
+    try:
+        with pytest.MonkeyPatch().context() as mp:
+            for k, v in google_mask.items():
+                mp.setitem(sys.modules, k, v)
+            # Import must NOT raise — lazy import design
+            mod = importlib.import_module(mod_key)
+            assert hasattr(mod, "FirestoreVectorStore")
+    finally:
+        if original is not None:
+            sys.modules[mod_key] = original
+        elif mod_key in sys.modules:
+            del sys.modules[mod_key]
 
-        # Force re-import by removing cached module
-        for key in list(sys.modules.keys()):
-            if "pyrag.adapters.stores.firestore" in key:
-                del sys.modules[key]
 
-        with pytest.raises(ImportError, match="firestore"):
-            importlib.import_module("pyrag.adapters.stores.firestore")
+def test_firestore_store_raises_missing_dependency_error_on_instantiation_when_google_absent() -> None:
+    """FirestoreVectorStore(...) must raise MissingDependencyError with pyrag[firestore] hint when google-cloud-firestore is absent."""
+    from pyrag.core.errors import MissingDependencyError
+
+    mod_key = "pyrag.adapters.stores.firestore"
+    original = sys.modules.pop(mod_key, None)
+    google_mask = {
+        "google.cloud.firestore": None,
+        "google.cloud.firestore_v1": None,
+        "google.cloud.firestore_v1.vector": None,
+        "google.cloud.firestore_v1.base_vector_query": None,
+        "google.cloud": None,
+    }
+    try:
+        with pytest.MonkeyPatch().context() as mp:
+            for k, v in google_mask.items():
+                mp.setitem(sys.modules, k, v)
+            mod = importlib.import_module(mod_key)
+            mock_client = MagicMock()
+            with pytest.raises(MissingDependencyError, match="pyrag\\[firestore\\]"):
+                mod.FirestoreVectorStore(client=mock_client)
+    finally:
+        if original is not None:
+            sys.modules[mod_key] = original
+        elif mod_key in sys.modules:
+            del sys.modules[mod_key]
+
+
+def test_firestore_store_missing_dependency_error_is_import_error() -> None:
+    """MissingDependencyError raised by FirestoreVectorStore must also be an ImportError."""
+    mod_key = "pyrag.adapters.stores.firestore"
+    original = sys.modules.pop(mod_key, None)
+    google_mask = {
+        "google.cloud.firestore": None,
+        "google.cloud.firestore_v1": None,
+        "google.cloud.firestore_v1.vector": None,
+        "google.cloud.firestore_v1.base_vector_query": None,
+        "google.cloud": None,
+    }
+    try:
+        with pytest.MonkeyPatch().context() as mp:
+            for k, v in google_mask.items():
+                mp.setitem(sys.modules, k, v)
+            mod = importlib.import_module(mod_key)
+            mock_client = MagicMock()
+            with pytest.raises(ImportError):
+                mod.FirestoreVectorStore(client=mock_client)
+    finally:
+        if original is not None:
+            sys.modules[mod_key] = original
+        elif mod_key in sys.modules:
+            del sys.modules[mod_key]
 
 
 # ---------------------------------------------------------------------------

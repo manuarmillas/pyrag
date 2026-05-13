@@ -1,20 +1,9 @@
 """FirestoreVectorStore: Google Cloud Firestore adapter for VectorStorePort."""
 from __future__ import annotations
 
-try:
-    from google.cloud import firestore as _firestore_module  # noqa: F401
-    from google.cloud.firestore import AsyncClient
-    from google.cloud.firestore_v1.vector import Vector as FirestoreVector
-    from google.cloud.firestore_v1.base_vector_query import DistanceMeasure
-except ImportError as exc:  # pragma: no cover
-    raise ImportError(
-        "google-cloud-firestore is required to use FirestoreVectorStore. "
-        "Install it with: pip install 'pyrag[firestore]'"
-    ) from exc
-
 from typing import Any, Mapping, Sequence
 
-from pyrag.core.errors import VectorStoreError
+from pyrag.core.errors import MissingDependencyError, VectorStoreError
 from pyrag.core.models import MetadataFilter, SearchResult, Vector, VectorValues
 
 
@@ -23,22 +12,33 @@ class FirestoreVectorStore(Mapping[str, Any]):
 
     def __init__(
         self,
-        client: AsyncClient,
+        client: Any,
         collection: str = "vectors",
         embedding_field: str = "embedding",
         distance_result_field: str = "distance",
     ) -> None:
+        try:
+            from google.cloud.firestore_v1.vector import Vector as FirestoreVector
+            from google.cloud.firestore_v1.base_vector_query import DistanceMeasure
+        except ImportError as exc:
+            raise MissingDependencyError(
+                "google-cloud-firestore is required to use FirestoreVectorStore. "
+                "Install it with: pip install 'pyrag[firestore]'"
+            ) from exc
+
         self._client = client
         self._collection = collection
         self._embedding_field = embedding_field
         self._distance_result_field = distance_result_field
+        self._firestore_vector_cls = FirestoreVector
+        self._distance_measure_cls = DistanceMeasure
 
     async def upsert(self, vectors: Sequence[Vector[Any]]) -> None:
         col = self._client.collection(self._collection)
         for vec in vectors:
             payload: dict[str, Any] = {
                 "id": vec.id,
-                self._embedding_field: FirestoreVector(vec.values),
+                self._embedding_field: self._firestore_vector_cls(vec.values),
                 "content": vec.content,
                 "metadata": dict(vec.metadata),
                 "document_id": vec.document_id,
@@ -73,8 +73,8 @@ class FirestoreVectorStore(Mapping[str, Any]):
         try:
             vq = query.find_nearest(
                 vector_field=self._embedding_field,
-                query_vector=FirestoreVector(vector),
-                distance_measure=DistanceMeasure.COSINE,
+                query_vector=self._firestore_vector_cls(vector),
+                distance_measure=self._distance_measure_cls.COSINE,
                 limit=top_k,
                 distance_result_field=self._distance_result_field,
             )

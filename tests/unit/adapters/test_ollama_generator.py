@@ -2,8 +2,68 @@
 from __future__ import annotations
 
 import json
+import sys
+import importlib
+
 import pytest
 import httpx
+
+
+# ---------------------------------------------------------------------------
+# beta-optional-deps-hardening: Task 1.2 — import-safety and missing-dep tests
+# ---------------------------------------------------------------------------
+
+
+def test_ollama_generator_module_imports_cleanly_without_httpx() -> None:
+    """pyrag.adapters.generation.ollama must import without raising when httpx is masked."""
+    mod_key = "pyrag.adapters.generation.ollama"
+    original = sys.modules.pop(mod_key, None)
+    try:
+        with pytest.MonkeyPatch().context() as mp:
+            mp.setitem(sys.modules, "httpx", None)
+            mod = importlib.import_module(mod_key)
+            assert hasattr(mod, "OllamaGenerator")
+    finally:
+        if original is not None:
+            sys.modules[mod_key] = original
+        elif mod_key in sys.modules:
+            del sys.modules[mod_key]
+
+
+def test_ollama_generator_raises_missing_dependency_error_when_httpx_absent() -> None:
+    """OllamaGenerator() must raise MissingDependencyError with pyrag[ollama] hint when httpx absent."""
+    from pyrag.core.errors import MissingDependencyError
+
+    mod_key = "pyrag.adapters.generation.ollama"
+    original = sys.modules.pop(mod_key, None)
+    try:
+        with pytest.MonkeyPatch().context() as mp:
+            mp.setitem(sys.modules, "httpx", None)
+            mod = importlib.import_module(mod_key)
+            with pytest.raises(MissingDependencyError, match="pyrag\\[ollama\\]"):
+                mod.OllamaGenerator()
+    finally:
+        if original is not None:
+            sys.modules[mod_key] = original
+        elif mod_key in sys.modules:
+            del sys.modules[mod_key]
+
+
+def test_ollama_generator_missing_dependency_error_is_import_error() -> None:
+    """MissingDependencyError raised by OllamaGenerator must also be an ImportError."""
+    mod_key = "pyrag.adapters.generation.ollama"
+    original = sys.modules.pop(mod_key, None)
+    try:
+        with pytest.MonkeyPatch().context() as mp:
+            mp.setitem(sys.modules, "httpx", None)
+            mod = importlib.import_module(mod_key)
+            with pytest.raises(ImportError):
+                mod.OllamaGenerator()
+    finally:
+        if original is not None:
+            sys.modules[mod_key] = original
+        elif mod_key in sys.modules:
+            del sys.modules[mod_key]
 
 
 # ---------------------------------------------------------------------------
