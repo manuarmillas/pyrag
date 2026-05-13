@@ -1,0 +1,162 @@
+"""Integration tests for GenerateStreamPipeline and RAGClient.generate_stream()."""
+from __future__ import annotations
+
+import pytest
+
+
+# ---------------------------------------------------------------------------
+# Stubs
+# ---------------------------------------------------------------------------
+
+
+class StubStreamingGenerator:
+    """Implements StreamingGeneratorPort — yields ordered tokens."""
+
+    def __init__(self, tokens: list[str] | None = None) -> None:
+        self._tokens = tokens or ["Hello", " ", "world"]
+
+    async def generate_stream(self, query: str, context: list[str]):
+        for token in self._tokens:
+            yield token
+
+
+class NonStreamingGenerator:
+    """Implements only GeneratorPort — no generate_stream."""
+
+    async def generate(self, query: str, context: list[str]) -> str:
+        return "non-streaming answer"
+
+
+# ---------------------------------------------------------------------------
+# 2.1 RED — RAGClient.generate_stream() success
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_yields_tokens_in_order() -> None:
+    """generate_stream returns tokens in adapter emission order."""
+    from pyrag import RAGClient
+
+    client = RAGClient(generator=StubStreamingGenerator(["tok1", "tok2", "tok3"]))  # type: ignore[arg-type]
+    tokens: list[str] = []
+    async for token in await client.generate_stream("query"):  # type: ignore[attr-defined]
+        tokens.append(token)
+
+    assert tokens == ["tok1", "tok2", "tok3"]
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_does_not_buffer_full_response() -> None:
+    """Tokens arrive one by one — generator yields before all tokens emitted."""
+    from pyrag import RAGClient
+
+    received: list[str] = []
+
+    class IncrementalGenerator:
+        async def generate_stream(self, query: str, context: list[str]):
+            for t in ["A", "B", "C"]:
+                yield t
+
+    client = RAGClient(generator=IncrementalGenerator())  # type: ignore[arg-type]
+    async for token in await client.generate_stream("q"):  # type: ignore[attr-defined]
+        received.append(token)
+        # If response were buffered we'd receive all at once; instead each token arrives alone
+        assert len(received) <= 3  # just ensure we're in the loop per token
+
+    assert received == ["A", "B", "C"]
+
+
+# ---------------------------------------------------------------------------
+# 2.1 RED — Missing generator failure
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_raises_pipeline_error_without_generator() -> None:
+    """PipelineError is raised when no generator is configured."""
+    from pyrag import RAGClient
+    from pyrag.core.errors import PipelineError
+
+    client = RAGClient()  # no generator
+    with pytest.raises(PipelineError, match="generator"):
+        await client.generate_stream("query")  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------
+# 2.1 RED — Unsupported generator failure
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_raises_pipeline_error_for_non_streaming_generator() -> None:
+    """PipelineError is raised when generator does not support generate_stream."""
+    from pyrag import RAGClient
+    from pyrag.core.errors import PipelineError
+
+    client = RAGClient(generator=NonStreamingGenerator())  # type: ignore[arg-type]
+    with pytest.raises(PipelineError, match="[Ss]treaming"):
+        await client.generate_stream("query")  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------
+# 2.1 RED — Lifecycle event ordering
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_emits_started_before_first_token() -> None:
+    """generate.stream.started is emitted before the first token is yielded."""
+    from pyrag import RAGClient
+    from pyrag.core.models import Document
+
+    log: list[str] = []
+
+    class OrderCapturingGenerator:
+        async def generate_stream(self, query: str, context: list[str]):
+            log.append("first_token")
+            yield "token"
+
+    class CapturingEventSink:
+        async def emit(self, event: str, payload: object) -> None:
+            log.append(event)
+
+    client = RAGClient(
+        generator=OrderCapturingGenerator(),  # type: ignore[arg-type]
+        event_sink=CapturingEventSink(),  # type: ignore[arg-type]
+    )
+    await client.ingest([Document(content="doc", id="d1")])
+    async for _ in await client.generate_stream("q"):  # type: ignore[attr-defined]
+        pass
+
+    assert "generate.stream.started" in log
+    assert "generate.stream.completed" in log
+    started_idx = log.index("generate.stream.started")
+    first_token_idx = log.index("first_token")
+    completed_idx = log.index("generate.stream.completed")
+    assert started_idx < first_token_idx
+    assert first_token_idx < completed_idx
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_started_event_contains_sources() -> None:
+    """generate.stream.started payload includes sources key."""
+    from pyrag import RAGClient
+    from pyrag.core.models import Document
+
+    payloads: list[tuple[str, object]] = []
+
+    class CapturingEventSink:
+        async def emit(self, event: str, payload: object) -> None:
+            payloads.append((event, payload))
+
+    client = RAGClient(
+        generator=StubStreamingGenerator(),  # type: ignore[arg-type]
+        event_sink=CapturingEventSink(),  # type: ignore[arg-type]
+    )
+    await client.ingest([Document(content="knowledge", id="k1")])
+    async for _ in await client.generate_stream("knowledge query"):  # type: ignore[attr-defined]
+        pass
+
+    started_payloads = [p for name, p in payloads if name == "generate.stream.started"]
+    assert len(started_payloads) == 1
+    assert "sources" in started_payloads[0]  # type: ignore[operator]

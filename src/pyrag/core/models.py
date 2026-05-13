@@ -54,3 +54,11 @@ class QueryResult(Generic[M]):
     results: list[SearchResult[M]] = field(default_factory=list)
     namespace: str | None = None
     generated_answer: str | None = None
+
+
+@dataclass(slots=True, kw_only=True)
+class GenerateResult(Generic[M]):
+    query: str
+    answer: str
+    sources: list[SearchResult[M]] = field(default_factory=list)
+    namespace: str | None = None

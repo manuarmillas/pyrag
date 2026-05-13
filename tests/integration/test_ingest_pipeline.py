@@ -160,3 +160,106 @@ async def test_ingest_multiple_documents() -> None:
 
     result = await client.query("cats", top_k=5)
     assert len(result.results) >= 1
+
+
+# ──────────────────────────────────────────────
+# Phase 5: Chunker integration scenarios (RED)
+# ──────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_ingest_default_produces_single_vector() -> None:
+    """Spec: Pipeline with default chunker → exactly one vector per document."""
+    from pyrag.adapters.stores.memory import InMemoryVectorStore
+    from pyrag.core.models import Document
+    from pyrag.core.pipeline.ingest import IngestPipeline
+
+    class FakeEmbedder:
+        async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+            return [[0.1] * 3 for _ in texts]
+
+        async def embed_query(self, text: str) -> list[float]:
+            return [0.1] * 3
+
+    store = InMemoryVectorStore()
+    pipeline = IngestPipeline(embedder=FakeEmbedder(), store=store)  # type: ignore[arg-type]
+    doc = Document(content="Hello ingest pipeline.", id="d-single")
+    await pipeline.run([doc])
+
+    results = await store.search([0.1] * 3, top_k=10)
+    assert len(results) == 1
+    assert results[0].document_id == "d-single"
+
+
+@pytest.mark.asyncio
+async def test_ingest_with_recursive_chunker_stores_multiple_vectors() -> None:
+    """Spec: Pipeline with custom chunker → one vector per chunk, same document_id."""
+    from pyrag.adapters.chunking.recursive import RecursiveChunker
+    from pyrag.adapters.stores.memory import InMemoryVectorStore
+    from pyrag.core.models import Document
+    from pyrag.core.pipeline.ingest import IngestPipeline
+
+    class FakeEmbedder:
+        async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+            return [[0.1] * 3 for _ in texts]
+
+        async def embed_query(self, text: str) -> list[float]:
+            return [0.1] * 3
+
+    # 3 paragraphs, each forced into its own chunk
+    content = "Para one content.\n\nPara two content.\n\nPara three content."
+    store = InMemoryVectorStore()
+    chunker = RecursiveChunker(max_chunk_size=20, chunk_overlap=0)
+    pipeline = IngestPipeline(embedder=FakeEmbedder(), store=store, chunker=chunker)  # type: ignore[arg-type,call-arg]
+    doc = Document(content=content, id="doc-multi")
+    await pipeline.run([doc])
+
+    results = await store.search([0.1] * 3, top_k=20)
+    assert len(results) > 1
+    assert all(r.document_id == "doc-multi" for r in results)
+
+
+@pytest.mark.asyncio
+async def test_ingest_assigns_document_id_before_chunking_when_missing() -> None:
+    """Spec: Document ID pre-generation — all chunks share same document_id."""
+    from pyrag.adapters.chunking.recursive import RecursiveChunker
+    from pyrag.adapters.stores.memory import InMemoryVectorStore
+    from pyrag.core.models import Document
+    from pyrag.core.pipeline.ingest import IngestPipeline
+
+    class FakeEmbedder:
+        async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+            return [[0.2] * 3 for _ in texts]
+
+        async def embed_query(self, text: str) -> list[float]:
+            return [0.2] * 3
+
+    content = "Word " * 30  # long enough to split
+    store = InMemoryVectorStore()
+    chunker = RecursiveChunker(max_chunk_size=20, chunk_overlap=0)
+    pipeline = IngestPipeline(embedder=FakeEmbedder(), store=store, chunker=chunker)  # type: ignore[arg-type,call-arg]
+    doc = Document(content=content)  # no id!
+    await pipeline.run([doc])
+
+    results = await store.search([0.2] * 3, top_k=20)
+    assert len(results) > 0
+    # All vectors must share the same auto-generated document_id
+    doc_ids = {r.document_id for r in results}
+    assert len(doc_ids) == 1
+
+
+@pytest.mark.asyncio
+async def test_ragclient_accepts_chunker_parameter() -> None:
+    """Spec: facade wiring — RAGClient(chunker=...) passes chunker into ingest."""
+    from pyrag import RAGClient
+    from pyrag.adapters.chunking.recursive import RecursiveChunker
+    from pyrag.core.models import Document
+
+    chunker = RecursiveChunker(max_chunk_size=20, chunk_overlap=0)
+    client = RAGClient(chunker=chunker)  # type: ignore[call-arg]
+    content = "Word " * 30
+    await client.ingest([Document(content=content, id="facade-doc")])
+
+    result = await client.query("word", top_k=20)
+    assert len(result.results) > 1
+    assert all(r.document_id == "facade-doc" for r in result.results)

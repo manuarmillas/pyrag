@@ -102,8 +102,8 @@ async def test_query_without_generator_has_no_generated_answer() -> None:
 
 
 @pytest.mark.asyncio
-async def test_query_with_generator_includes_generated_answer() -> None:
-    """QueryResult.generated_answer is populated when GeneratorPort is configured."""
+async def test_query_with_generator_does_not_generate() -> None:
+    """After refactor: QueryResult.generated_answer is always None — query is retrieval-only."""
     from pyrag import RAGClient
     from pyrag.core.models import Document
 
@@ -115,4 +115,73 @@ async def test_query_with_generator_includes_generated_answer() -> None:
     await client.ingest([Document(content="About RAG systems.", id="d1")])
 
     result = await client.query("RAG")
-    assert result.generated_answer == "Answer to: RAG"
+    # Query is retrieval-only — generated_answer is always None
+    assert result.generated_answer is None
+
+
+@pytest.mark.asyncio
+async def test_query_and_generate_share_identical_retrieval() -> None:
+    """Retrieval parity: query() and generate() return identical sources for the same input.
+
+    This test explicitly proves that both pipelines share the same retrieve_context()
+    helper and therefore return the same chunk set (same IDs, same order) when
+    issued with identical query/top_k/namespace parameters.
+    """
+    from pyrag import RAGClient
+    from pyrag.core.models import Document
+
+    class StubGenerator:
+        async def generate(self, query: str, context: list[str]) -> str:
+            return "answer"
+
+    client = RAGClient(generator=StubGenerator())  # type: ignore[arg-type]
+    docs = [
+        Document(content="Alpha content about RAG.", id="doc-alpha"),
+        Document(content="Beta content about retrieval.", id="doc-beta"),
+        Document(content="Gamma content about generation.", id="doc-gamma"),
+    ]
+    await client.ingest(docs)
+
+    query_result = await client.query("RAG retrieval", top_k=2)
+    generate_result = await client.generate("RAG retrieval", top_k=2)  # type: ignore[attr-defined]
+
+    # Both pipelines MUST retrieve the exact same chunks (same IDs, same order)
+    query_ids = [r.id for r in query_result.results]
+    generate_ids = [r.id for r in generate_result.sources]
+
+    assert len(query_ids) == 2, f"query returned {len(query_ids)} results, expected 2"
+    assert len(generate_ids) == 2, f"generate returned {len(generate_ids)} results, expected 2"
+    assert query_ids == generate_ids, (
+        f"Retrieval inconsistency: query={query_ids}, generate={generate_ids}. "
+        "Both pipelines must use the same retrieve_context() helper."
+    )
+
+    # Triangulation: scores must also match
+    query_scores = [r.score for r in query_result.results]
+    generate_scores = [r.score for r in generate_result.sources]
+    assert query_scores == generate_scores, (
+        f"Score inconsistency: query={query_scores}, generate={generate_scores}."
+    )
+
+
+@pytest.mark.asyncio
+async def test_query_does_not_call_generator_even_if_provided() -> None:
+    """After refactor: query MUST NOT invoke the generator even when one is configured."""
+    from pyrag import RAGClient
+    from pyrag.core.models import Document
+
+    calls: list[str] = []
+
+    class SpyGenerator:
+        async def generate(self, query: str, context: list[str]) -> str:
+            calls.append(query)
+            return "generated"
+
+    client = RAGClient(generator=SpyGenerator())  # type: ignore[arg-type]
+    await client.ingest([Document(content="Some content.", id="d1")])
+
+    result = await client.query("content")
+    # The generator MUST NOT have been called
+    assert calls == [], f"query() called generator unexpectedly: {calls}"
+    # generated_answer must be None since query no longer generates
+    assert result.generated_answer is None

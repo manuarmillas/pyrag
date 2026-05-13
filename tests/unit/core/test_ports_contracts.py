@@ -56,6 +56,71 @@ def test_vector_store_search_has_optional_filter_param() -> None:
     assert param.default is None, "filter must default to None"
 
 
+def test_chunker_port_has_sync_chunk_method() -> None:
+    """Task 1.1 RED: ChunkerPort.chunk() must be sync (not async)."""
+    from pyrag.core.ports.chunker import ChunkerPort
+
+    assert hasattr(ChunkerPort, "chunk")
+    assert not inspect.iscoroutinefunction(ChunkerPort.chunk)
+
+
+def test_chunker_port_is_runtime_checkable() -> None:
+    """ChunkerPort must be usable with isinstance() checks."""
+    from pyrag.core.ports.chunker import ChunkerPort
+
+    class ConcreteChunker:
+        def chunk(self, document):  # type: ignore[override]
+            return []
+
+    assert isinstance(ConcreteChunker(), ChunkerPort)
+
+
+def test_streaming_generator_port_exists() -> None:
+    """StreamingGeneratorPort must exist in core.ports.generator."""
+    from pyrag.core.ports.generator import StreamingGeneratorPort  # type: ignore[attr-defined]
+
+    assert StreamingGeneratorPort is not None
+
+
+def test_streaming_generator_port_has_generate_stream_method() -> None:
+    """StreamingGeneratorPort must define generate_stream() as a method."""
+    import inspect
+
+    from pyrag.core.ports.generator import StreamingGeneratorPort  # type: ignore[attr-defined]
+
+    assert hasattr(StreamingGeneratorPort, "generate_stream")
+    sig = inspect.signature(StreamingGeneratorPort.generate_stream)
+    # must accept query: str and context: list[str]
+    assert "query" in sig.parameters
+    assert "context" in sig.parameters
+
+
+def test_streaming_generator_port_is_runtime_checkable() -> None:
+    """StreamingGeneratorPort must be usable with isinstance() checks."""
+    from pyrag.core.ports.generator import StreamingGeneratorPort  # type: ignore[attr-defined]
+
+    class StubStreamingGenerator:
+        async def generate_stream(self, query: str, context: list[str]):  # type: ignore[override]
+            yield "token"
+
+    assert isinstance(StubStreamingGenerator(), StreamingGeneratorPort)
+
+
+def test_streaming_generator_port_is_adapter_free() -> None:
+    """StreamingGeneratorPort module must not import from pyrag.adapters."""
+    import ast
+    import pathlib
+
+    generator_file = pathlib.Path("src/pyrag/core/ports/generator.py")
+    source = generator_file.read_text()
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            assert "pyrag.adapters" not in node.module, (
+                f"generator port imports adapter: {node.module}"
+            )
+
+
 def test_core_ports_do_not_import_adapters() -> None:
     """Core boundary: pyrag.core must NOT import pyrag.adapters."""
     import ast

@@ -1,20 +1,23 @@
 """pyrag public API."""
-from pyrag.facade import RAGClient
-from pyrag.core.models import Document, Chunk, Vector, SearchResult, QueryResult
-from pyrag.core.errors import PyRAGError, ValidationError, EmbeddingError, VectorStoreError, PipelineError
+from pyrag.facade import RAGClient, rag
+from pyrag.core.models import Document, Chunk, Vector, SearchResult, QueryResult, GenerateResult
+from pyrag.core.errors import PyRAGError, ValidationError, EmbeddingError, VectorStoreError, PipelineError, GenerationError
 
 __all__ = [
     "RAGClient",
+    "rag",
     # Models
     "Document",
     "Chunk",
     "Vector",
     "SearchResult",
     "QueryResult",
+    "GenerateResult",
     # Errors
     "PyRAGError",
     "ValidationError",
     "EmbeddingError",
     "VectorStoreError",
     "PipelineError",
+    "GenerationError",
 ]

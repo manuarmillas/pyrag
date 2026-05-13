@@ -160,3 +160,114 @@ async def test_generate_wraps_sdk_exception_in_pipeline_error() -> None:
     generator = OpenAIGenerator(client=mock_client)
     with pytest.raises(PipelineError, match="chat boom"):
         await generator.generate("query", ["context"])
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 streaming: generate_stream tests (3.1 RED → 3.2 GREEN)
+# ---------------------------------------------------------------------------
+
+
+def _make_async_stream(chunks: list[str]):
+    """Build a fake async stream from a list of content strings."""
+
+    async def _aiter():
+        for content in chunks:
+            chunk = MagicMock()
+            chunk.choices = [MagicMock(delta=MagicMock(content=content))]
+            yield chunk
+
+    class FakeAsyncStream:
+        def __aiter__(self):
+            return _aiter()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+    return FakeAsyncStream()
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_calls_sdk_with_stream_true() -> None:
+    """generate_stream invokes the OpenAI SDK with stream=True."""
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = MagicMock(return_value=_make_async_stream(["hello"]))
+
+    from pyrag.adapters.generation.openai import OpenAIGenerator
+
+    generator = OpenAIGenerator(client=mock_client)
+    async for _ in generator.generate_stream("q", ["ctx"]):
+        pass
+
+    call_kwargs = mock_client.chat.completions.create.call_args.kwargs
+    assert call_kwargs.get("stream") is True
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_yields_ordered_truthy_chunks() -> None:
+    """generate_stream yields non-empty delta content in order."""
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = MagicMock(
+        return_value=_make_async_stream(["Hello", " ", "world"])
+    )
+
+    from pyrag.adapters.generation.openai import OpenAIGenerator
+
+    generator = OpenAIGenerator(client=mock_client)
+    tokens: list[str] = []
+    async for token in generator.generate_stream("q", ["ctx"]):
+        tokens.append(token)
+
+    assert tokens == ["Hello", " ", "world"]
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_skips_none_and_empty_chunks() -> None:
+    """generate_stream skips chunks where delta.content is None or empty."""
+
+    async def _aiter_with_none():
+        for content in [None, "", "real"]:
+            chunk = MagicMock()
+            chunk.choices = [MagicMock(delta=MagicMock(content=content))]
+            yield chunk
+
+    class FakeStreamWithNone:
+        def __aiter__(self):
+            return _aiter_with_none()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = MagicMock(return_value=FakeStreamWithNone())
+
+    from pyrag.adapters.generation.openai import OpenAIGenerator
+
+    generator = OpenAIGenerator(client=mock_client)
+    tokens: list[str] = []
+    async for token in generator.generate_stream("q", ["ctx"]):
+        tokens.append(token)
+
+    assert tokens == ["real"]
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_wraps_failure_in_pipeline_error() -> None:
+    """generate_stream wraps stream-level exceptions in PipelineError."""
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = MagicMock(
+        side_effect=RuntimeError("stream exploded")
+    )
+
+    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from pyrag.core.errors import PipelineError
+
+    generator = OpenAIGenerator(client=mock_client)
+    with pytest.raises(PipelineError, match="stream exploded"):
+        async for _ in generator.generate_stream("q", ["ctx"]):
+            pass

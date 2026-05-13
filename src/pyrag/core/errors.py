@@ -21,5 +21,9 @@ class PipelineError(PyRAGError):
     """Raised when a pipeline orchestration step fails."""
 
 
-class MissingDependencyError(PyRAGError):
+class MissingDependencyError(PyRAGError, ImportError):
     """Raised when an optional dependency is not installed."""
+
+
+class GenerationError(PyRAGError):
+    """Raised when a generation operation fails."""
