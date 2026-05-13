@@ -146,6 +146,94 @@ async def test_ingest_raises_vector_store_error_when_store_upsert_fails() -> Non
     assert "Store upsert failed" in str(exc_info.value)
 
 
+# ---------------------------------------------------------------------------
+# Task 1.3 — Beta Quality Gates: strict EmbeddingError message match
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_ingest_raises_embedding_error_with_specific_message() -> None:
+    """Spec: Strict Ingest Error Matching — EmbeddingError message must match exactly.
+
+    GIVEN the ingest pipeline encounters an embedding failure
+    WHEN the integration test asserts the error
+    THEN the test MUST match the specific EmbeddingError string (not just the exception type).
+    """
+    from pyrag import EmbeddingError
+    from pyrag.core.models import Document, VectorValues
+    from pyrag.core.pipeline.ingest import IngestPipeline
+    from pyrag.core.ports.embeddings import EmbeddingPort
+    from pyrag.core.ports.vector_store import VectorStorePort
+    from pyrag.core.models import Vector
+
+    class FailingEmbedder(EmbeddingPort):
+        async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+            raise ConnectionError("upstream timeout")
+
+        async def embed_query(self, text: str) -> list[float]:
+            return [0.0]
+
+    class StubStore(VectorStorePort):
+        async def upsert(self, vectors: Sequence[Vector]) -> None:
+            pass
+
+        async def search(
+            self,
+            vector: VectorValues,
+            *,
+            top_k: int = 5,
+            namespace: str | None = None,
+            filter=None,
+        ) -> list:
+            return []
+
+    pipeline = IngestPipeline(embedder=FailingEmbedder(), store=StubStore())
+    docs = [Document(content="A doc that triggers an embedding error.", id="emb-fail")]
+
+    with pytest.raises(EmbeddingError, match="Embedding failed"):
+        await pipeline.run(docs)
+
+
+@pytest.mark.asyncio
+async def test_ingest_raises_vector_store_error_with_specific_message() -> None:
+    """Triangulation: VectorStoreError message match using pytest.raises(match=...).
+
+    Ensures store failures expose the 'Store upsert failed' message to users.
+    """
+    from pyrag import VectorStoreError
+    from pyrag.core.models import Document, Vector, VectorValues
+    from pyrag.core.pipeline.ingest import IngestPipeline
+    from pyrag.core.ports.embeddings import EmbeddingPort
+    from pyrag.core.ports.vector_store import VectorStorePort
+
+    class FastEmbedder(EmbeddingPort):
+        async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+            return [[0.1] for _ in texts]
+
+        async def embed_query(self, text: str) -> list[float]:
+            return [0.1]
+
+    class FailingStore(VectorStorePort):
+        async def upsert(self, vectors: Sequence[Vector]) -> None:
+            raise OSError("disk full")
+
+        async def search(
+            self,
+            vector: VectorValues,
+            *,
+            top_k: int = 5,
+            namespace: str | None = None,
+            filter=None,
+        ) -> list:
+            return []
+
+    pipeline = IngestPipeline(embedder=FastEmbedder(), store=FailingStore())
+    docs = [Document(content="Store will fail on upsert.", id="store-fail")]
+
+    with pytest.raises(VectorStoreError, match="Store upsert failed"):
+        await pipeline.run(docs)
+
+
 @pytest.mark.asyncio
 async def test_ingest_multiple_documents() -> None:
     from pyrag import RAGClient

@@ -160,3 +160,48 @@ async def test_generate_stream_started_event_contains_sources() -> None:
     started_payloads = [p for name, p in payloads if name == "generate.stream.started"]
     assert len(started_payloads) == 1
     assert "sources" in started_payloads[0]  # type: ignore[operator]
+
+
+# ---------------------------------------------------------------------------
+# Task 1.4 — Beta Quality Gates: GenerationError regression in stream pipeline
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_wraps_generator_exception_in_generation_error() -> None:
+    """GenerationError is raised when the streaming generator adapter throws.
+
+    Spec: GenerationError must have an explicit, testable path that raises it.
+    This covers the generate_stream() path (complementing generate() coverage
+    already in test_generate_pipeline.py).
+    """
+    from pyrag import RAGClient, GenerationError  # type: ignore[attr-defined]
+
+    class BoomStreamingGenerator:
+        async def generate_stream(self, query: str, context: list[str]):
+            raise RuntimeError("stream API timeout")
+            # Make it an async generator shape so the check passes
+            yield  # pragma: no cover — unreachable but needed for async gen typing
+
+    client = RAGClient(generator=BoomStreamingGenerator())  # type: ignore[arg-type]
+
+    with pytest.raises(GenerationError, match="stream API timeout"):
+        async for _ in await client.generate_stream("failing query"):  # type: ignore[attr-defined]
+            pass
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_generation_error_preserves_original_message() -> None:
+    """Triangulation: GenerationError message contains the original adapter exception text."""
+    from pyrag import RAGClient, GenerationError  # type: ignore[attr-defined]
+
+    class SpecificBoomGenerator:
+        async def generate_stream(self, query: str, context: list[str]):
+            raise ValueError("quota exceeded for model gpt-4")
+            yield  # pragma: no cover
+
+    client = RAGClient(generator=SpecificBoomGenerator())  # type: ignore[arg-type]
+
+    with pytest.raises(GenerationError, match="quota exceeded"):
+        async for _ in await client.generate_stream("query"):  # type: ignore[attr-defined]
+            pass

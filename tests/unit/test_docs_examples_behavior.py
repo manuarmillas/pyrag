@@ -480,3 +480,141 @@ class TestDocsContentAssertions:
         assert has_memory, (
             "docs/limitations.md must mention in-memory persistence limitation"
         )
+
+
+# ---------------------------------------------------------------------------
+# Task 1.2 — openai_pgvector.py entrypoint (stubbed asyncpg + OpenAI)
+# ---------------------------------------------------------------------------
+
+
+class _StubPgVectorStore:
+    """Minimal in-memory store that satisfies VectorStorePort for pgvector tests."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        self._vectors: list[Any] = []
+
+    async def upsert(self, vectors: list[Any], namespace: str | None = None) -> None:
+        ids = {v.id for v in vectors}
+        self._vectors = [v for v in self._vectors if v.id not in ids]
+        self._vectors.extend(vectors)
+
+    async def search(
+        self,
+        vector: list[float],
+        *,
+        top_k: int = 5,
+        namespace: str | None = None,
+        filter: Any = None,
+    ) -> list[SearchResult[Any]]:
+        import math
+
+        def cosine(a: list[float], b: list[float]) -> float:
+            dot = sum(x * y for x, y in zip(a, b))
+            na = math.sqrt(sum(x * x for x in a))
+            nb = math.sqrt(sum(x * x for x in b))
+            return dot / (na * nb) if na and nb else 0.0
+
+        scored = [(v, cosine(vector, v.values)) for v in self._vectors]
+        scored.sort(key=lambda x: x[1], reverse=True)
+        return [
+            SearchResult(
+                id=v.id,
+                score=s,
+                content=v.content,
+                metadata=v.metadata,
+                document_id=v.document_id,
+                chunk_index=v.chunk_index,
+            )
+            for v, s in scored[:top_k]
+        ]
+
+    def __getitem__(self, key: str) -> Any:
+        raise KeyError(key)
+
+    def __iter__(self):  # type: ignore[return]
+        return iter([])
+
+    def __len__(self) -> int:
+        return len(self._vectors)
+
+
+class TestOpenAIPgVectorExample:
+    """Scenario: Running OpenAI PgVector example.
+
+    GIVEN PostgreSQL credentials and OPENAI_API_KEY configured,
+    WHEN examples/openai_pgvector.py main() runs with stub adapters,
+    THEN ingest + query + generate succeed using OpenAIEmbedder and PgVectorStore.
+    AND the test suite verifies this execution behavior via stubbing.
+    """
+
+    @pytest.mark.asyncio
+    async def test_main_runs_with_stubbed_asyncpg_and_openai(self) -> None:
+        """Run openai_pgvector.main() with fake asyncpg pool and stub adapters.
+
+        Strategy: inject _StubPgVectorStore into pyrag.stores namespace (same
+        pattern as Firestore test), stub asyncpg.create_pool, and patch OpenAI
+        adapters. Assert printed query results and generated answer.
+        """
+        import pyrag.stores as _stores_mod
+
+        # Build a minimal asyncpg stub so "import asyncpg" and create_pool succeed
+        fake_asyncpg = types.ModuleType("asyncpg")
+        fake_pool = AsyncMock()
+        fake_pool.close = AsyncMock()
+        fake_asyncpg.create_pool = AsyncMock(return_value=fake_pool)  # type: ignore[attr-defined]
+
+        prev_asyncpg = sys.modules.get("asyncpg")
+        sys.modules["asyncpg"] = fake_asyncpg
+
+        # Inject _StubPgVectorStore into pyrag.stores so example gets our stub
+        prev_pgvstore = _stores_mod.__dict__.get("PgVectorStore")
+        _stores_mod.__dict__["PgVectorStore"] = _StubPgVectorStore  # type: ignore[attr-defined]
+
+        try:
+            spec = importlib.util.spec_from_file_location(
+                "openai_pgvector_example",
+                "examples/openai_pgvector.py",
+            )
+            assert spec is not None and spec.loader is not None
+            module = importlib.util.module_from_spec(spec)
+
+            captured: list[str] = []
+
+            with (
+                patch.dict(
+                    "os.environ",
+                    {"OPENAI_API_KEY": "test-key-stub", "DATABASE_URL": "postgresql://fake/db"},
+                ),
+                patch("pyrag.adapters.embeddings.openai.OpenAIEmbedder", new=lambda **kw: FakeEmbedder()),
+                patch(
+                    "pyrag.adapters.generation.openai.OpenAIGenerator",
+                    new=lambda **kw: _StubGenerator(),
+                ),
+                patch("builtins.print", side_effect=lambda *a, **k: captured.append(" ".join(str(x) for x in a))),
+            ):
+                spec.loader.exec_module(module)  # type: ignore[union-attr]
+                await module.main()
+
+            score_lines = [line for line in captured if "score=" in line]
+            answer_lines = [line for line in captured if "Generated answer" in line]
+            assert len(score_lines) >= 1, "openai_pgvector.main() must print query results"
+            assert len(answer_lines) >= 1, "openai_pgvector.main() must print a generated answer"
+        finally:
+            if prev_asyncpg is None:
+                sys.modules.pop("asyncpg", None)
+            else:
+                sys.modules["asyncpg"] = prev_asyncpg
+
+            if prev_pgvstore is None:
+                _stores_mod.__dict__.pop("PgVectorStore", None)  # type: ignore[attr-defined]
+            else:
+                _stores_mod.__dict__["PgVectorStore"] = prev_pgvstore  # type: ignore[attr-defined]
+
+    @pytest.mark.asyncio
+    async def test_main_uses_pgvector_store_and_openai_embedder(self) -> None:
+        """Triangulation: source uses PgVectorStore and OpenAIEmbedder."""
+        from pathlib import Path
+
+        source = Path("examples/openai_pgvector.py").read_text()
+        assert "PgVectorStore" in source, "openai_pgvector.py must use PgVectorStore"
+        assert "OpenAIEmbedder" in source, "openai_pgvector.py must use OpenAIEmbedder"
