@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, AsyncIterator, Sequence
 
-from pyrag.adapters.embeddings.fake import FakeEmbedder
+from pyrag.adapters.embeddings.fake import LocalEmbedder
 from pyrag.adapters.stores.memory import InMemoryVectorStore
 from pyrag.core.models import Document, QueryResult, GenerateResult
 from pyrag.core.pipeline.ingest import IngestPipeline
@@ -31,7 +31,7 @@ class RAGClient:
         generator: GeneratorPort | None = None,
         chunker: ChunkerPort | None = None,
     ) -> None:
-        _embedder: EmbeddingPort = embedder or FakeEmbedder()
+        _embedder: EmbeddingPort = embedder or LocalEmbedder()
         _store: VectorStorePort[Any] = store or InMemoryVectorStore()
         _events: EventSink = event_sink or NoopEventSink()
 

@@ -3,16 +3,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-__all__ = ["FakeEmbedder", "OllamaEmbedder", "OpenAIEmbedder"]
+__all__ = ["FakeEmbedder", "LocalEmbedder", "OllamaEmbedder", "OpenAIEmbedder"]
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
     "FakeEmbedder": ("pyrag.adapters.embeddings.fake", "FakeEmbedder"),
+    "LocalEmbedder": ("pyrag.adapters.embeddings.fake", "LocalEmbedder"),
     "OllamaEmbedder": ("pyrag.adapters.embeddings.ollama", "OllamaEmbedder"),
     "OpenAIEmbedder": ("pyrag.adapters.embeddings.openai", "OpenAIEmbedder"),
 }
 
 if TYPE_CHECKING:
-    from pyrag.adapters.embeddings.fake import FakeEmbedder
+    from pyrag.adapters.embeddings.fake import FakeEmbedder, LocalEmbedder
     from pyrag.adapters.embeddings.ollama import OllamaEmbedder
     from pyrag.adapters.embeddings.openai import OpenAIEmbedder
 

@@ -1,4 +1,4 @@
-"""FakeEmbedder: deterministic hash-based adapter implementing EmbeddingPort."""
+"""LocalEmbedder / FakeEmbedder: deterministic hash-based local adapter implementing EmbeddingPort."""
 from __future__ import annotations
 
 import hashlib
@@ -31,3 +31,8 @@ class FakeEmbedder:
 
     async def embed_query(self, text: str) -> VectorValues:
         return _text_to_vector(text)
+
+
+#: Canonical public name for the local deterministic embedder.
+#: ``FakeEmbedder`` is preserved as a backward-compatible alias.
+LocalEmbedder = FakeEmbedder

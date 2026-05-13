@@ -99,17 +99,22 @@ def test_pyrag_chunkers_markdownchunker_is_same_class() -> None:
 
 
 def test_pyrag_chunkers_all_four_chunkers_accessible() -> None:
-    from pyrag.chunkers import (  # noqa: F401
+    """All four chunkers must resolve to their canonical deep-import counterparts."""
+    from pyrag.chunkers import (
         MarkdownChunker,
         PassthroughChunker,
         RecursiveChunker,
         SemanticChunker,
     )
+    from pyrag.adapters.chunking.markdown import MarkdownChunker as DeepMarkdown
+    from pyrag.adapters.chunking.passthrough import PassthroughChunker as DeepPassthrough
+    from pyrag.adapters.chunking.recursive import RecursiveChunker as DeepRecursive
+    from pyrag.adapters.chunking.semantic import SemanticChunker as DeepSemantic
 
-    assert MarkdownChunker is not None
-    assert PassthroughChunker is not None
-    assert RecursiveChunker is not None
-    assert SemanticChunker is not None
+    assert MarkdownChunker is DeepMarkdown
+    assert PassthroughChunker is DeepPassthrough
+    assert RecursiveChunker is DeepRecursive
+    assert SemanticChunker is DeepSemantic
 
 
 # ---------------------------------------------------------------------------
@@ -118,19 +123,22 @@ def test_pyrag_chunkers_all_four_chunkers_accessible() -> None:
 
 
 def test_import_pyrag_embeddings_module_does_not_raise() -> None:
-    """Importing pyrag.embeddings must never raise ImportError."""
+    """pyrag.embeddings must expose at least FakeEmbedder and LocalEmbedder in __all__."""
     mod = importlib.import_module("pyrag.embeddings")
-    assert mod is not None
+    assert "FakeEmbedder" in mod.__all__
+    assert "LocalEmbedder" in mod.__all__
 
 
 def test_import_pyrag_stores_module_does_not_raise() -> None:
+    """pyrag.stores must expose InMemoryVectorStore in __all__."""
     mod = importlib.import_module("pyrag.stores")
-    assert mod is not None
+    assert "InMemoryVectorStore" in mod.__all__
 
 
 def test_import_pyrag_generators_module_does_not_raise() -> None:
+    """pyrag.generators must expose OllamaGenerator in __all__."""
     mod = importlib.import_module("pyrag.generators")
-    assert mod is not None
+    assert "OllamaGenerator" in mod.__all__
 
 
 def test_pyrag_embeddings_unknown_name_raises_attribute_error() -> None:
@@ -207,6 +215,145 @@ def test_openai_generator_raises_missing_dependency_when_openai_absent() -> None
 
         with pytest.raises(MissingDependencyError):
             OpenAIGenerator()
+
+
+# ---------------------------------------------------------------------------
+# beta-api-stabilization — Phase 1: RED tests
+# ---------------------------------------------------------------------------
+
+# Task 1.1 — LocalEmbedder canonical name, identity, and behavioral checks
+
+
+def test_local_embedder_importable_from_pyrag_embeddings() -> None:
+    """LocalEmbedder must be in pyrag.embeddings.__all__ (behavioral contract check)."""
+    import pyrag.embeddings as emb
+    assert "LocalEmbedder" in emb.__all__, "LocalEmbedder must be listed in pyrag.embeddings.__all__"
+
+
+def test_local_embedder_is_fake_embedder() -> None:
+    from pyrag.embeddings import LocalEmbedder
+    from pyrag.adapters.embeddings.fake import FakeEmbedder
+
+    assert LocalEmbedder is FakeEmbedder
+
+
+def test_local_embedder_embed_query_returns_nonempty_float_vector() -> None:
+    import asyncio
+    from pyrag.embeddings import LocalEmbedder
+
+    result = asyncio.run(LocalEmbedder().embed_query("hello"))
+    assert isinstance(result, list) and len(result) > 0
+    assert all(isinstance(v, float) for v in result)
+
+
+def test_local_embedder_embed_documents_returns_correct_batch_length() -> None:
+    import asyncio
+    from pyrag.embeddings import LocalEmbedder
+
+    texts = ["foo", "bar", "baz"]
+    result = asyncio.run(LocalEmbedder().embed_documents(texts))
+    assert len(result) == 3
+    assert all(len(vec) > 0 for vec in result)
+
+
+def test_local_embedder_embed_query_is_deterministic() -> None:
+    import asyncio
+    import math
+    from pyrag.embeddings import LocalEmbedder
+
+    embedder = LocalEmbedder()
+    v1 = asyncio.run(embedder.embed_query("deterministic"))
+    v2 = asyncio.run(embedder.embed_query("deterministic"))
+    assert len(v1) == len(v2)
+    for a, b in zip(v1, v2):
+        assert (math.isnan(a) and math.isnan(b)) or a == b
+
+
+# Task 1.2 — Namespace behavioral checks and __all__ contract
+
+
+def test_pyrag_embeddings_all_contains_local_embedder() -> None:
+    import pyrag.embeddings as emb
+
+    assert "LocalEmbedder" in emb.__all__
+
+
+def test_pyrag_embeddings_all_does_not_expose_unknown_names() -> None:
+    import pyrag.embeddings as emb
+
+    for name in emb.__all__:
+        # Every name in __all__ must resolve to a non-None, importable class/object
+        obj = getattr(emb, name)
+        assert obj is not None, f"__all__ entry '{name}' resolved to None"
+        assert isinstance(obj, type), (
+            f"__all__ entry '{name}' must be a class (got {type(obj).__name__})"
+        )
+
+
+def test_pyrag_embeddings_unknown_name_raises_attribute_error_triangulation() -> None:
+    """Second data point: a different unknown name also raises AttributeError."""
+    import pytest
+    import pyrag.embeddings as emb
+
+    with pytest.raises(AttributeError):
+        _ = emb.AnotherNonExistentClass  # type: ignore[attr-defined]
+
+
+def test_pyrag_rerankers_import_does_not_raise() -> None:
+    """pyrag.rerankers must import cleanly and expose an empty __all__ (future extension)."""
+    import importlib
+    mod = importlib.import_module("pyrag.rerankers")
+    assert hasattr(mod, "__all__")
+    assert isinstance(mod.__all__, list)
+
+
+def test_pyrag_rerankers_all_is_empty() -> None:
+    import pyrag.rerankers as rerankers
+
+    assert rerankers.__all__ == []
+
+
+def test_pyrag_rerankers_unknown_name_raises_attribute_error() -> None:
+    import pytest
+    import pyrag.rerankers as rerankers
+
+    with pytest.raises(AttributeError):
+        _ = rerankers.NonExistentReranker  # type: ignore[attr-defined]
+
+
+# Task 1.3 — rag() still returns RAGClient; default embedder is LocalEmbedder-compatible
+
+
+def test_rag_returns_ragclient_type() -> None:
+    from pyrag import rag, RAGClient
+
+    client = rag()
+    assert isinstance(client, RAGClient)
+
+
+def test_facade_default_embedder_is_local_embedder() -> None:
+    """RAGClient default embedder MUST be a LocalEmbedder instance (contract/behavior check)."""
+    import asyncio
+    from pyrag.facade import RAGClient
+    from pyrag.embeddings import LocalEmbedder
+
+    client = RAGClient()
+    # Exercise the default embedder by running an actual embed_query call through the client's
+    # internal embedder, which surfaces whether LocalEmbedder is wired as the default.
+    # We access _ingest to reach the embedder without adding a public accessor.
+    default_embedder = client._ingest._embedder  # type: ignore[attr-defined]
+    assert isinstance(default_embedder, LocalEmbedder), (
+        f"Default embedder must be LocalEmbedder, got {type(default_embedder).__name__}"
+    )
+    # Behavioral contract: the default embedder must produce non-empty float vectors
+    result = asyncio.run(default_embedder.embed_query("pyrag default"))
+    assert isinstance(result, list) and len(result) > 0
+    assert all(isinstance(v, float) for v in result)
+
+
+# ---------------------------------------------------------------------------
+# original test (was last before our additions)
+# ---------------------------------------------------------------------------
 
 
 def test_firestore_vector_store_module_raises_import_error_when_google_absent() -> None:
