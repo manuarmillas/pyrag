@@ -32,6 +32,7 @@ REQUIRED_EXAMPLES = [
     "examples/openai_memory.py",
     "examples/ollama_memory.py",
     "examples/openai_firestore.py",
+    "examples/openai_pgvector.py",
 ]
 
 # Public namespaces that examples are allowed to import from
@@ -44,6 +45,7 @@ ALLOWED_IMPORT_PREFIXES = (
     "import pyrag",
     "import asyncio",
     "import os",
+    "import asyncpg",
     "from dotenv",
     "from google",  # firestore example needs google.cloud.firestore
 )
@@ -101,36 +103,6 @@ class TestFilePresence:
     def test_example_file_exists(self, rel_path: str) -> None:
         path = REPO_ROOT / rel_path
         assert path.exists(), f"Required example missing: {rel_path}"
-
-
-class TestPgvectorExclusion:
-    """No pgvector references must appear under docs/ or examples/."""
-
-    def _collect_text_files(self, subdir: str) -> list[Path]:
-        base = REPO_ROOT / subdir
-        if not base.exists():
-            return []
-        return list(base.rglob("*.md")) + list(base.rglob("*.py"))
-
-    def test_no_pgvector_in_docs(self) -> None:
-        files = self._collect_text_files("docs")
-        violations: list[str] = []
-        for f in files:
-            if "pgvector" in f.read_text().lower():
-                violations.append(str(f.relative_to(REPO_ROOT)))
-        assert not violations, (
-            f"pgvector references found in docs/: {violations}"
-        )
-
-    def test_no_pgvector_in_examples(self) -> None:
-        files = self._collect_text_files("examples")
-        violations: list[str] = []
-        for f in files:
-            if "pgvector" in f.read_text().lower():
-                violations.append(str(f.relative_to(REPO_ROOT)))
-        assert not violations, (
-            f"pgvector references found in examples/: {violations}"
-        )
 
 
 # ---------------------------------------------------------------------------

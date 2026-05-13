@@ -7,6 +7,8 @@
 | `openai` | `pip install "pyrag[openai]"` | `OpenAIEmbedder`, `OpenAIGenerator` (requires `openai` package) |
 | `ollama` | `pip install "pyrag[ollama]"` | `OllamaEmbedder`, `OllamaGenerator` (requires `httpx`) |
 | `firestore` | `pip install "pyrag[firestore]"` | `FirestoreVectorStore` (requires `google-cloud-firestore`) |
+| `pgvector` | `pip install "pyrag[pgvector]"` | `PgVectorStore` (requires `asyncpg`, `pgvector`) |
+| `cohere` | `pip install "pyrag[cohere]"` | `CohereReranker` (requires `cohere>=5.0.0`)
 
 No extras are required for local development — `rag()` defaults to `LocalEmbedder` and `InMemoryVectorStore`.
 

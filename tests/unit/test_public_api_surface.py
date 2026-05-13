@@ -300,17 +300,40 @@ def test_pyrag_embeddings_unknown_name_raises_attribute_error_triangulation() ->
 
 
 def test_pyrag_rerankers_import_does_not_raise() -> None:
-    """pyrag.rerankers must import cleanly and expose an empty __all__ (future extension)."""
+    """pyrag.rerankers must import cleanly and expose __all__."""
     import importlib
     mod = importlib.import_module("pyrag.rerankers")
     assert hasattr(mod, "__all__")
     assert isinstance(mod.__all__, list)
 
 
-def test_pyrag_rerankers_all_is_empty() -> None:
+def test_pyrag_rerankers_all_contains_three_rerankers() -> None:
     import pyrag.rerankers as rerankers
 
-    assert rerankers.__all__ == []
+    assert "LocalReranker" in rerankers.__all__
+    assert "CohereReranker" in rerankers.__all__
+    assert "LLMReranker" in rerankers.__all__
+
+
+def test_pyrag_rerankers_local_resolves_to_adapter() -> None:
+    from pyrag.rerankers import LocalReranker as AliasClass
+    from pyrag.adapters.reranking.local import LocalReranker as DeepClass
+
+    assert AliasClass is DeepClass
+
+
+def test_pyrag_rerankers_cohere_resolves_to_adapter() -> None:
+    from pyrag.rerankers import CohereReranker as AliasClass
+    from pyrag.adapters.reranking.cohere import CohereReranker as DeepClass
+
+    assert AliasClass is DeepClass
+
+
+def test_pyrag_rerankers_llm_resolves_to_adapter() -> None:
+    from pyrag.rerankers import LLMReranker as AliasClass
+    from pyrag.adapters.reranking.llm import LLMReranker as DeepClass
+
+    assert AliasClass is DeepClass
 
 
 def test_pyrag_rerankers_unknown_name_raises_attribute_error() -> None:
@@ -319,6 +342,19 @@ def test_pyrag_rerankers_unknown_name_raises_attribute_error() -> None:
 
     with pytest.raises(AttributeError):
         _ = rerankers.NonExistentReranker  # type: ignore[attr-defined]
+
+
+def test_import_pyrag_rerankers_does_not_import_cohere() -> None:
+    """Importing pyrag.rerankers must NOT eagerly import cohere (lazy guard)."""
+    import sys
+    import importlib
+    import unittest.mock as mock
+
+    with mock.patch.dict(sys.modules, {"cohere": None}):
+        mod = importlib.import_module("pyrag.rerankers")
+        assert "LocalReranker" in mod.__all__
+        assert "CohereReranker" in mod.__all__
+        assert "LLMReranker" in mod.__all__
 
 
 # Task 1.3 — rag() still returns RAGClient; default embedder is LocalEmbedder-compatible
@@ -394,3 +430,74 @@ def test_firestore_vector_store_module_raises_import_error_when_google_absent() 
     # Restore original module so other tests aren't affected
     if original_mod is not None:
         sys.modules[firestore_mod_key] = original_mod
+
+
+# ---------------------------------------------------------------------------
+# beta-pgvector-store — Task 1.5: public API surface for pgvector extras
+# ---------------------------------------------------------------------------
+
+
+def test_missing_dependency_error_importable_from_pyrag() -> None:
+    """from pyrag import MissingDependencyError MUST succeed (core-exports spec)."""
+    from pyrag import MissingDependencyError  # noqa: F401 — import IS the assertion
+
+    assert MissingDependencyError is not None
+
+
+def test_missing_dependency_error_is_subclass_of_pyrag_error_and_import_error() -> None:
+    """MissingDependencyError must be both a PyRAGError and an ImportError."""
+    from pyrag import MissingDependencyError
+    from pyrag.core.errors import PyRAGError
+
+    assert issubclass(MissingDependencyError, PyRAGError)
+    assert issubclass(MissingDependencyError, ImportError)
+
+
+def test_missing_dependency_error_in_pyrag_all() -> None:
+    """MissingDependencyError must appear in pyrag.__all__."""
+    import pyrag
+
+    assert "MissingDependencyError" in pyrag.__all__
+
+
+def test_pyrag_stores_pgvectorstore_in_all() -> None:
+    """PgVectorStore must be listed in pyrag.stores.__all__ (lazy — no eager import)."""
+    import pyrag.stores as stores
+
+    assert "PgVectorStore" in stores.__all__
+
+
+def test_pyrag_adapters_stores_pgvectorstore_in_all() -> None:
+    """PgVectorStore must be listed in pyrag.adapters.stores.__all__."""
+    import pyrag.adapters.stores as adapter_stores
+
+    assert "PgVectorStore" in adapter_stores.__all__
+
+
+def test_pyrag_stores_pgvectorstore_lazy_resolves_to_adapter() -> None:
+    """pyrag.stores.PgVectorStore must resolve to the canonical adapter class."""
+    from pyrag.stores import PgVectorStore as AliasClass
+    from pyrag.adapters.stores.pgvector import PgVectorStore as DeepClass
+
+    assert AliasClass is DeepClass
+
+
+def test_pyrag_adapters_stores_pgvectorstore_lazy_resolves_to_adapter() -> None:
+    """pyrag.adapters.stores.PgVectorStore must resolve to the canonical adapter class."""
+    from pyrag.adapters.stores import PgVectorStore as AliasClass
+    from pyrag.adapters.stores.pgvector import PgVectorStore as DeepClass
+
+    assert AliasClass is DeepClass
+
+
+def test_import_pyrag_stores_does_not_import_asyncpg() -> None:
+    """Importing pyrag.stores must NOT eagerly import asyncpg (lazy guard)."""
+    import sys
+    import importlib
+    import unittest.mock as mock
+
+    # Confirm that masking asyncpg does NOT break importing the namespace
+    with mock.patch.dict(sys.modules, {"asyncpg": None, "pgvector": None}):
+        # Re-import the namespace under the mask — must not raise
+        mod = importlib.import_module("pyrag.stores")
+        assert "PgVectorStore" in mod.__all__

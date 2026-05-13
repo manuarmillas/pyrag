@@ -3,16 +3,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-__all__ = ["InMemoryVectorStore", "FirestoreVectorStore"]
+__all__ = ["InMemoryVectorStore", "FirestoreVectorStore", "PgVectorStore"]
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
     "InMemoryVectorStore": ("pyrag.adapters.stores.memory", "InMemoryVectorStore"),
     "FirestoreVectorStore": ("pyrag.adapters.stores.firestore", "FirestoreVectorStore"),
+    "PgVectorStore": ("pyrag.adapters.stores.pgvector", "PgVectorStore"),
 }
 
 if TYPE_CHECKING:
     from pyrag.adapters.stores.memory import InMemoryVectorStore
     from pyrag.adapters.stores.firestore import FirestoreVectorStore
+    from pyrag.adapters.stores.pgvector import PgVectorStore
 
 
 def __getattr__(name: str) -> object:

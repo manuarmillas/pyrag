@@ -55,3 +55,4 @@ Runnable scripts in [`examples/`](examples/):
 - `examples/openai_memory.py` — OpenAI embedder + in-memory store
 - `examples/ollama_memory.py` — Ollama embedder + in-memory store
 - `examples/openai_firestore.py` — OpenAI embedder + Firestore store
+- `examples/openai_pgvector.py` — OpenAI embedder + PgVectorStore
