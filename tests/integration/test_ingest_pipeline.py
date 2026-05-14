@@ -8,8 +8,8 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_ingest_stores_documents_in_memory_store() -> None:
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     client = RAGClient()
     docs = [Document(content="The sky is blue.", id="d1")]
@@ -23,8 +23,8 @@ async def test_ingest_stores_documents_in_memory_store() -> None:
 
 @pytest.mark.asyncio
 async def test_ingest_namespace_propagates_to_store() -> None:
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     client = RAGClient()
     docs = [Document(content="Namespace test doc.", id="d2")]
@@ -37,8 +37,8 @@ async def test_ingest_namespace_propagates_to_store() -> None:
 
 @pytest.mark.asyncio
 async def test_ingest_emits_lifecycle_events() -> None:
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     events: list[str] = []
 
@@ -56,8 +56,8 @@ async def test_ingest_emits_lifecycle_events() -> None:
 
 @pytest.mark.asyncio
 async def test_ingest_empty_document_raises_validation_error() -> None:
-    from pyrag import RAGClient, ValidationError
-    from pyrag.core.models import Document
+    from ezrag import RAGClient, ValidationError
+    from ezrag.core.models import Document
 
     client = RAGClient()
     with pytest.raises(ValidationError):
@@ -67,11 +67,11 @@ async def test_ingest_empty_document_raises_validation_error() -> None:
 @pytest.mark.asyncio
 async def test_ingest_raises_vector_store_error_wraps_any_adapter_exception() -> None:
     """Triangulation: any exception from the store adapter is wrapped as VectorStoreError."""
-    from pyrag import VectorStoreError
-    from pyrag.core.models import Document, Vector, VectorValues
-    from pyrag.core.pipeline.ingest import IngestPipeline
-    from pyrag.core.ports.embeddings import EmbeddingPort
-    from pyrag.core.ports.vector_store import VectorStorePort
+    from ezrag import VectorStoreError
+    from ezrag.core.models import Document, Vector, VectorValues
+    from ezrag.core.pipeline.ingest import IngestPipeline
+    from ezrag.core.ports.embeddings import EmbeddingPort
+    from ezrag.core.ports.vector_store import VectorStorePort
 
     class FakeEmbedder(EmbeddingPort):
         async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
@@ -108,13 +108,13 @@ async def test_ingest_raises_vector_store_error_when_store_upsert_fails() -> Non
     GIVEN a failing VectorStore adapter
     WHEN IngestPipeline.run() attempts to store documents
     THEN the pipeline MUST catch the adapter error
-    AND raise a standard pyrag domain exception (VectorStoreError)
+    AND raise a standard ezrag domain exception (VectorStoreError)
     """
-    from pyrag import VectorStoreError
-    from pyrag.core.models import Document, Vector, VectorValues
-    from pyrag.core.pipeline.ingest import IngestPipeline
-    from pyrag.core.ports.embeddings import EmbeddingPort
-    from pyrag.core.ports.vector_store import VectorStorePort
+    from ezrag import VectorStoreError
+    from ezrag.core.models import Document, Vector, VectorValues
+    from ezrag.core.pipeline.ingest import IngestPipeline
+    from ezrag.core.ports.embeddings import EmbeddingPort
+    from ezrag.core.ports.vector_store import VectorStorePort
 
     class FakeEmbedder(EmbeddingPort):
         async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
@@ -159,12 +159,12 @@ async def test_ingest_raises_embedding_error_with_specific_message() -> None:
     WHEN the integration test asserts the error
     THEN the test MUST match the specific EmbeddingError string (not just the exception type).
     """
-    from pyrag import EmbeddingError
-    from pyrag.core.models import Document, VectorValues
-    from pyrag.core.pipeline.ingest import IngestPipeline
-    from pyrag.core.ports.embeddings import EmbeddingPort
-    from pyrag.core.ports.vector_store import VectorStorePort
-    from pyrag.core.models import Vector
+    from ezrag import EmbeddingError
+    from ezrag.core.models import Document, VectorValues
+    from ezrag.core.pipeline.ingest import IngestPipeline
+    from ezrag.core.ports.embeddings import EmbeddingPort
+    from ezrag.core.ports.vector_store import VectorStorePort
+    from ezrag.core.models import Vector
 
     class FailingEmbedder(EmbeddingPort):
         async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
@@ -200,11 +200,11 @@ async def test_ingest_raises_vector_store_error_with_specific_message() -> None:
 
     Ensures store failures expose the 'Store upsert failed' message to users.
     """
-    from pyrag import VectorStoreError
-    from pyrag.core.models import Document, Vector, VectorValues
-    from pyrag.core.pipeline.ingest import IngestPipeline
-    from pyrag.core.ports.embeddings import EmbeddingPort
-    from pyrag.core.ports.vector_store import VectorStorePort
+    from ezrag import VectorStoreError
+    from ezrag.core.models import Document, Vector, VectorValues
+    from ezrag.core.pipeline.ingest import IngestPipeline
+    from ezrag.core.ports.embeddings import EmbeddingPort
+    from ezrag.core.ports.vector_store import VectorStorePort
 
     class FastEmbedder(EmbeddingPort):
         async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
@@ -236,8 +236,8 @@ async def test_ingest_raises_vector_store_error_with_specific_message() -> None:
 
 @pytest.mark.asyncio
 async def test_ingest_multiple_documents() -> None:
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     client = RAGClient()
     docs = [
@@ -258,9 +258,9 @@ async def test_ingest_multiple_documents() -> None:
 @pytest.mark.asyncio
 async def test_ingest_default_produces_single_vector() -> None:
     """Spec: Pipeline with default chunker → exactly one vector per document."""
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Document
-    from pyrag.core.pipeline.ingest import IngestPipeline
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Document
+    from ezrag.core.pipeline.ingest import IngestPipeline
 
     class FakeEmbedder:
         async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
@@ -282,10 +282,10 @@ async def test_ingest_default_produces_single_vector() -> None:
 @pytest.mark.asyncio
 async def test_ingest_with_recursive_chunker_stores_multiple_vectors() -> None:
     """Spec: Pipeline with custom chunker → one vector per chunk, same document_id."""
-    from pyrag.adapters.chunking.recursive import RecursiveChunker
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Document
-    from pyrag.core.pipeline.ingest import IngestPipeline
+    from ezrag.adapters.chunking.recursive import RecursiveChunker
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Document
+    from ezrag.core.pipeline.ingest import IngestPipeline
 
     class FakeEmbedder:
         async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
@@ -310,10 +310,10 @@ async def test_ingest_with_recursive_chunker_stores_multiple_vectors() -> None:
 @pytest.mark.asyncio
 async def test_ingest_assigns_document_id_before_chunking_when_missing() -> None:
     """Spec: Document ID pre-generation — all chunks share same document_id."""
-    from pyrag.adapters.chunking.recursive import RecursiveChunker
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Document
-    from pyrag.core.pipeline.ingest import IngestPipeline
+    from ezrag.adapters.chunking.recursive import RecursiveChunker
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Document
+    from ezrag.core.pipeline.ingest import IngestPipeline
 
     class FakeEmbedder:
         async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
@@ -339,9 +339,9 @@ async def test_ingest_assigns_document_id_before_chunking_when_missing() -> None
 @pytest.mark.asyncio
 async def test_ragclient_accepts_chunker_parameter() -> None:
     """Spec: facade wiring — RAGClient(chunker=...) passes chunker into ingest."""
-    from pyrag import RAGClient
-    from pyrag.adapters.chunking.recursive import RecursiveChunker
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.adapters.chunking.recursive import RecursiveChunker
+    from ezrag.core.models import Document
 
     chunker = RecursiveChunker(max_chunk_size=20, chunk_overlap=0)
     client = RAGClient(chunker=chunker)  # type: ignore[call-arg]

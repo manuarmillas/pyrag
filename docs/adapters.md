@@ -1,45 +1,45 @@
 # Adapters
 
-pyrag adapters are organized into four public namespaces that lazy-load optional dependencies.
+ezrag adapters are organized into four public namespaces that lazy-load optional dependencies.
 
-## Embeddings (`pyrag.embeddings`)
+## Embeddings (`ezrag.embeddings`)
 
 ```python
-from pyrag.embeddings import OpenAIEmbedder, OllamaEmbedder
+from ezrag.embeddings import OpenAIEmbedder, OllamaEmbedder
 ```
 
 | Adapter | Extra | Use case |
 |---------|-------|---------|
 | `LocalEmbedder` (default) | none | Development / testing — fake vectors |
-| `OpenAIEmbedder` | `pyrag[openai]` | Production — OpenAI text-embedding models |
-| `OllamaEmbedder` | `pyrag[ollama]` | Local LLM — Ollama embedding models |
+| `OpenAIEmbedder` | `ezrag[openai]` | Production — OpenAI text-embedding models |
+| `OllamaEmbedder` | `ezrag[ollama]` | Local LLM — Ollama embedding models |
 
-## Stores (`pyrag.stores`)
+## Stores (`ezrag.stores`)
 
 ```python
-from pyrag.stores import InMemoryVectorStore, FirestoreVectorStore
+from ezrag.stores import InMemoryVectorStore, FirestoreVectorStore
 ```
 
 | Adapter | Extra | Use case |
 |---------|-------|---------|
 | `InMemoryVectorStore` (default) | none | Development / demos — in-process memory |
-| `FirestoreVectorStore` | `pyrag[firestore]` | Production — GCP Firestore native vector search |
+| `FirestoreVectorStore` | `ezrag[firestore]` | Production — GCP Firestore native vector search |
 
-## Generators (`pyrag.generators`)
+## Generators (`ezrag.generators`)
 
 ```python
-from pyrag.generators import OpenAIGenerator, OllamaGenerator
+from ezrag.generators import OpenAIGenerator, OllamaGenerator
 ```
 
 | Adapter | Extra | Use case |
 |---------|-------|---------|
-| `OpenAIGenerator` | `pyrag[openai]` | Production — OpenAI chat completion |
-| `OllamaGenerator` | `pyrag[ollama]` | Local LLM — Ollama chat completion |
+| `OpenAIGenerator` | `ezrag[openai]` | Production — OpenAI chat completion |
+| `OllamaGenerator` | `ezrag[ollama]` | Local LLM — Ollama chat completion |
 
-## Chunkers (`pyrag.chunkers`)
+## Chunkers (`ezrag.chunkers`)
 
 ```python
-from pyrag.chunkers import PassthroughChunker, RecursiveChunker, MarkdownChunker, SemanticChunker
+from ezrag.chunkers import PassthroughChunker, RecursiveChunker, MarkdownChunker, SemanticChunker
 ```
 
 See [docs/chunkers.md](chunkers.md) for details.

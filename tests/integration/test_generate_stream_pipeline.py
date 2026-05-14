@@ -35,7 +35,7 @@ class NonStreamingGenerator:
 @pytest.mark.asyncio
 async def test_generate_stream_yields_tokens_in_order() -> None:
     """generate_stream returns tokens in adapter emission order."""
-    from pyrag import RAGClient
+    from ezrag import RAGClient
 
     client = RAGClient(generator=StubStreamingGenerator(["tok1", "tok2", "tok3"]))  # type: ignore[arg-type]
     tokens: list[str] = []
@@ -48,7 +48,7 @@ async def test_generate_stream_yields_tokens_in_order() -> None:
 @pytest.mark.asyncio
 async def test_generate_stream_does_not_buffer_full_response() -> None:
     """Tokens arrive one by one — generator yields before all tokens emitted."""
-    from pyrag import RAGClient
+    from ezrag import RAGClient
 
     received: list[str] = []
 
@@ -74,8 +74,8 @@ async def test_generate_stream_does_not_buffer_full_response() -> None:
 @pytest.mark.asyncio
 async def test_generate_stream_raises_pipeline_error_without_generator() -> None:
     """PipelineError is raised when no generator is configured."""
-    from pyrag import RAGClient
-    from pyrag.core.errors import PipelineError
+    from ezrag import RAGClient
+    from ezrag.core.errors import PipelineError
 
     client = RAGClient()  # no generator
     with pytest.raises(PipelineError, match="generator"):
@@ -90,8 +90,8 @@ async def test_generate_stream_raises_pipeline_error_without_generator() -> None
 @pytest.mark.asyncio
 async def test_generate_stream_raises_pipeline_error_for_non_streaming_generator() -> None:
     """PipelineError is raised when generator does not support generate_stream."""
-    from pyrag import RAGClient
-    from pyrag.core.errors import PipelineError
+    from ezrag import RAGClient
+    from ezrag.core.errors import PipelineError
 
     client = RAGClient(generator=NonStreamingGenerator())  # type: ignore[arg-type]
     with pytest.raises(PipelineError, match="[Ss]treaming"):
@@ -106,8 +106,8 @@ async def test_generate_stream_raises_pipeline_error_for_non_streaming_generator
 @pytest.mark.asyncio
 async def test_generate_stream_emits_started_before_first_token() -> None:
     """generate.stream.started is emitted before the first token is yielded."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     log: list[str] = []
 
@@ -140,8 +140,8 @@ async def test_generate_stream_emits_started_before_first_token() -> None:
 @pytest.mark.asyncio
 async def test_generate_stream_started_event_contains_sources() -> None:
     """generate.stream.started payload includes sources key."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     payloads: list[tuple[str, object]] = []
 
@@ -175,7 +175,7 @@ async def test_generate_stream_wraps_generator_exception_in_generation_error() -
     This covers the generate_stream() path (complementing generate() coverage
     already in test_generate_pipeline.py).
     """
-    from pyrag import RAGClient, GenerationError  # type: ignore[attr-defined]
+    from ezrag import RAGClient, GenerationError  # type: ignore[attr-defined]
 
     class BoomStreamingGenerator:
         async def generate_stream(self, query: str, context: list[str]):
@@ -193,7 +193,7 @@ async def test_generate_stream_wraps_generator_exception_in_generation_error() -
 @pytest.mark.asyncio
 async def test_generate_stream_generation_error_preserves_original_message() -> None:
     """Triangulation: GenerationError message contains the original adapter exception text."""
-    from pyrag import RAGClient, GenerationError  # type: ignore[attr-defined]
+    from ezrag import RAGClient, GenerationError  # type: ignore[attr-defined]
 
     class SpecificBoomGenerator:
         async def generate_stream(self, query: str, context: list[str]):

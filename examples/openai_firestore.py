@@ -1,7 +1,7 @@
 """openai_firestore.py — OpenAI embedder + Firestore vector store.
 
 Prerequisites:
-  pip install "pyrag[openai]" "pyrag[firestore]"
+  pip install "ezrag[openai]" "ezrag[firestore]"
   Set OPENAI_API_KEY and GCP_PROJECT in .env or environment.
   Create a GCP project with Firestore in Native mode.
   Create the required vector index (see docs/stores.md).
@@ -17,10 +17,10 @@ import os
 from dotenv import load_dotenv
 from google.cloud.firestore import AsyncClient
 
-from pyrag import Document, rag
-from pyrag.embeddings import OpenAIEmbedder
-from pyrag.generators import OpenAIGenerator
-from pyrag.stores import FirestoreVectorStore
+from ezrag import Document, rag
+from ezrag.embeddings import OpenAIEmbedder
+from ezrag.generators import OpenAIGenerator
+from ezrag.stores import FirestoreVectorStore
 
 load_dotenv()
 

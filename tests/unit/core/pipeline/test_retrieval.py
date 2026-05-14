@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from pyrag.core.models import SearchResult
-from pyrag.core.pipeline.retrieval import retrieve_context
+from ezrag.core.models import SearchResult
+from ezrag.core.pipeline.retrieval import retrieve_context
 
 
 @pytest.mark.asyncio

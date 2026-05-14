@@ -1,6 +1,6 @@
 # Limitations (Beta)
 
-pyrag is in beta. The following limitations apply:
+ezrag is in beta. The following limitations apply:
 
 ## In-memory persistence
 
@@ -16,7 +16,7 @@ pyrag is in beta. The following limitations apply:
 
 ## No PostgreSQL vector store
 
-pyrag does not include a PostgreSQL-based vector store adapter in the current release. The supported vector store for production workloads is `FirestoreVectorStore`.
+ezrag does not include a PostgreSQL-based vector store adapter in the current release. The supported vector store for production workloads is `FirestoreVectorStore`.
 
 ## Index management (Firestore)
 

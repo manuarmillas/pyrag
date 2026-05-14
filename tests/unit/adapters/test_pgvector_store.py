@@ -18,7 +18,7 @@ def _make_vector(
     namespace: str | None = None,
     metadata: dict | None = None,
 ):
-    from pyrag.core.models import Vector
+    from ezrag.core.models import Vector
 
     return Vector(
         id=id,
@@ -33,7 +33,7 @@ def _make_vector(
 
 def _make_store(pool=None, connection=None, validate_dependencies: bool = False):
     """Build a PgVectorStore with a mocked pool or connection; skip dep validation by default."""
-    from pyrag.adapters.stores.pgvector import PgVectorStore
+    from ezrag.adapters.stores.pgvector import PgVectorStore
 
     if pool is None and connection is None:
         pool = AsyncMock()
@@ -67,8 +67,8 @@ def _make_pool_with_acquire(execute_return=None, fetch_return=None):
 
 def test_pgvector_store_raises_if_neither_pool_nor_connection_provided() -> None:
     """Constructor MUST raise ValidationError when neither pool nor connection given."""
-    from pyrag.adapters.stores.pgvector import PgVectorStore
-    from pyrag.core.errors import ValidationError
+    from ezrag.adapters.stores.pgvector import PgVectorStore
+    from ezrag.core.errors import ValidationError
 
     with pytest.raises(ValidationError, match="pool.*connection|connection.*pool"):
         PgVectorStore(validate_dependencies=False)
@@ -76,8 +76,8 @@ def test_pgvector_store_raises_if_neither_pool_nor_connection_provided() -> None
 
 def test_pgvector_store_raises_if_both_pool_and_connection_provided() -> None:
     """Constructor MUST raise ValidationError when both pool and connection given."""
-    from pyrag.adapters.stores.pgvector import PgVectorStore
-    from pyrag.core.errors import ValidationError
+    from ezrag.adapters.stores.pgvector import PgVectorStore
+    from ezrag.core.errors import ValidationError
 
     with pytest.raises(ValidationError, match="pool.*connection|connection.*pool"):
         PgVectorStore(
@@ -89,7 +89,7 @@ def test_pgvector_store_raises_if_both_pool_and_connection_provided() -> None:
 
 def test_pgvector_store_instantiates_with_pool() -> None:
     """Constructor succeeds with a pool and validate_dependencies=False."""
-    from pyrag.adapters.stores.pgvector import PgVectorStore
+    from ezrag.adapters.stores.pgvector import PgVectorStore
 
     store = PgVectorStore(pool=AsyncMock(), validate_dependencies=False)
     assert store is not None
@@ -97,7 +97,7 @@ def test_pgvector_store_instantiates_with_pool() -> None:
 
 def test_pgvector_store_instantiates_with_connection() -> None:
     """Constructor succeeds with a connection and validate_dependencies=False."""
-    from pyrag.adapters.stores.pgvector import PgVectorStore
+    from ezrag.adapters.stores.pgvector import PgVectorStore
 
     store = PgVectorStore(connection=AsyncMock(), validate_dependencies=False)
     assert store is not None
@@ -105,8 +105,8 @@ def test_pgvector_store_instantiates_with_connection() -> None:
 
 def test_pgvector_store_raises_missing_dependency_when_asyncpg_absent() -> None:
     """MissingDependencyError raised when asyncpg not installed and validate_dependencies=True."""
-    from pyrag.core.errors import MissingDependencyError
-    from pyrag.adapters.stores import pgvector as pgvector_mod
+    from ezrag.core.errors import MissingDependencyError
+    from ezrag.adapters.stores import pgvector as pgvector_mod
 
     with patch.dict(sys.modules, {"asyncpg": None, "pgvector": None, "pgvector.asyncpg": None}):
         with pytest.raises(MissingDependencyError):
@@ -350,7 +350,7 @@ async def test_pgvector_search_returns_search_result_objects() -> None:
 @pytest.mark.asyncio
 async def test_pgvector_upsert_wraps_db_error_in_vector_store_error() -> None:
     """DB exceptions during upsert MUST be wrapped in VectorStoreError."""
-    from pyrag.core.errors import VectorStoreError
+    from ezrag.core.errors import VectorStoreError
 
     mock_conn = AsyncMock()
     mock_conn.execute = AsyncMock(side_effect=Exception("connection refused"))
@@ -363,7 +363,7 @@ async def test_pgvector_upsert_wraps_db_error_in_vector_store_error() -> None:
 @pytest.mark.asyncio
 async def test_pgvector_search_wraps_dimension_mismatch_with_hint() -> None:
     """Dimension mismatch DB error MUST be wrapped in VectorStoreError with a helpful hint."""
-    from pyrag.core.errors import VectorStoreError
+    from ezrag.core.errors import VectorStoreError
 
     mock_conn = AsyncMock()
     mock_conn.fetch = AsyncMock(
@@ -381,7 +381,7 @@ async def test_pgvector_search_wraps_dimension_mismatch_with_hint() -> None:
 @pytest.mark.asyncio
 async def test_pgvector_upsert_wraps_dimension_mismatch_with_hint() -> None:
     """Dimension mismatch in upsert MUST be wrapped in VectorStoreError."""
-    from pyrag.core.errors import VectorStoreError
+    from ezrag.core.errors import VectorStoreError
 
     mock_conn = AsyncMock()
     mock_conn.execute = AsyncMock(

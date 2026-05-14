@@ -6,9 +6,9 @@ No embeddings or ML dependencies.
 from __future__ import annotations
 
 import pytest
-from pyrag.core.models import Document
-from pyrag.core.errors import ValidationError
-from pyrag.core.ports.chunker import ChunkerPort
+from ezrag.core.models import Document
+from ezrag.core.errors import ValidationError
+from ezrag.core.ports.chunker import ChunkerPort
 
 
 # ---------------------------------------------------------------------------
@@ -18,37 +18,37 @@ from pyrag.core.ports.chunker import ChunkerPort
 
 class TestSemanticChunkerConstructor:
     def test_invalid_max_chunk_size_raises(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         with pytest.raises(ValidationError, match="max_chunk_size"):
             SemanticChunker(max_chunk_size=0)
 
     def test_invalid_chunk_overlap_raises(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         with pytest.raises(ValidationError, match="chunk_overlap"):
             SemanticChunker(max_chunk_size=100, chunk_overlap=100)
 
     def test_invalid_similarity_threshold_raises(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         with pytest.raises(ValidationError, match="similarity_threshold"):
             SemanticChunker(similarity_threshold=1.5)
 
     def test_negative_min_token_overlap_raises(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         with pytest.raises(ValidationError, match="min_token_overlap"):
             SemanticChunker(min_token_overlap=-1)
 
     def test_default_config_succeeds(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         chunker = SemanticChunker()
         assert isinstance(chunker, SemanticChunker)
 
     def test_implements_chunker_port(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         chunker = SemanticChunker()
         assert isinstance(chunker, ChunkerPort)
@@ -61,7 +61,7 @@ class TestSemanticChunkerConstructor:
 
 class TestSemanticChunkerSentenceSplitting:
     def test_single_sentence_is_one_chunk(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         doc = Document(content="Hello world.", id="d1")
         chunks = SemanticChunker(max_chunk_size=1000).chunk(doc)
@@ -69,7 +69,7 @@ class TestSemanticChunkerSentenceSplitting:
         assert chunks[0].content == "Hello world."
 
     def test_two_sentences_produce_deterministic_offsets(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         text = "First sentence. Second sentence."
         doc = Document(content=text, id="d1")
@@ -79,7 +79,7 @@ class TestSemanticChunkerSentenceSplitting:
             assert text[chunk.start_char:chunk.end_char] == chunk.content
 
     def test_abbreviation_does_not_split(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         text = "Dr. Smith is here. He is a doctor."
         doc = Document(content=text, id="d1")
@@ -89,21 +89,21 @@ class TestSemanticChunkerSentenceSplitting:
         assert "Dr." in full_text  # abbreviation preserved
 
     def test_blank_document_returns_empty(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         doc = Document(content="", id="d1")
         chunks = SemanticChunker().chunk(doc)
         assert len(chunks) == 0
 
     def test_whitespace_only_document_returns_empty(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         doc = Document(content="   \n  ", id="d1")
         chunks = SemanticChunker().chunk(doc)
         assert len(chunks) == 0
 
     def test_chunk_content_matches_original_document_slice(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         text = "The cat sat. The dog ran fast. The bird flew high."
         doc = Document(content=text, id="d1")
@@ -120,7 +120,7 @@ class TestSemanticChunkerSentenceSplitting:
 
 class TestSemanticChunkerGrouping:
     def test_similar_adjacent_sentences_merge_into_one_chunk(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         # Two sentences sharing many tokens should merge
         text = "The quick brown fox jumps. The quick brown fox runs."
@@ -130,7 +130,7 @@ class TestSemanticChunkerGrouping:
         assert chunks[0].content == text
 
     def test_unrelated_sentences_split_into_separate_chunks(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         text = "The cat sat on the mat. Python is a programming language."
         doc = Document(content=text, id="d1")
@@ -138,7 +138,7 @@ class TestSemanticChunkerGrouping:
         assert len(chunks) == 2
 
     def test_threshold_change_affects_grouping(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         text = "Dogs bark loudly. Dogs are loyal animals. Python is a language."
         doc = Document(content=text, id="d1")
@@ -149,7 +149,7 @@ class TestSemanticChunkerGrouping:
         assert len(high_chunks) >= len(low_chunks)
 
     def test_min_token_overlap_forces_merge_despite_low_jaccard(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         # Two sentences sharing at least 1 token, but low jaccard
         text = "The cat sat on the mat. The dog ran outside."
@@ -159,7 +159,7 @@ class TestSemanticChunkerGrouping:
         assert len(chunks) == 1
 
     def test_max_chunk_size_boundary_prevents_grouping_of_similar_sentences(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         # Two sentences that ARE similar (high Jaccard) but combined length exceeds max_chunk_size.
         # The grouping must stop even though similarity passes — size boundary takes precedence.
@@ -187,7 +187,7 @@ class TestSemanticChunkerGrouping:
 
 class TestSemanticChunkerFallback:
     def test_oversized_chunk_is_split_via_recursive_fallback(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         # Single long sentence that exceeds max_chunk_size
         long_sentence = "word " * 100  # 500 chars
@@ -196,7 +196,7 @@ class TestSemanticChunkerFallback:
         assert len(chunks) > 1
 
     def test_fallback_subchunks_have_rebased_offsets(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         long_sentence = "alpha " * 50  # single group, oversized
         text = long_sentence.strip()
@@ -206,7 +206,7 @@ class TestSemanticChunkerFallback:
             assert text[chunk.start_char:chunk.end_char] == chunk.content
 
     def test_fallback_chunks_have_sequential_indexes(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         long_sentence = "beta " * 60
         doc = Document(content=long_sentence.strip(), id="d1")
@@ -215,7 +215,7 @@ class TestSemanticChunkerFallback:
         assert indexes == list(range(len(chunks)))
 
     def test_fallback_chunks_are_stably_ordered(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         text = "gamma " * 80
         doc = Document(content=text.strip(), id="d1")
@@ -231,7 +231,7 @@ class TestSemanticChunkerFallback:
 
 class TestSemanticChunkerMetadata:
     def test_chunk_type_is_semantic(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         doc = Document(content="Hello world.", id="d1")
         chunks = SemanticChunker().chunk(doc)
@@ -239,7 +239,7 @@ class TestSemanticChunkerMetadata:
         assert chunks[0].metadata.get("chunk_type") == "semantic"
 
     def test_sentence_count_in_metadata(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         doc = Document(content="First. Second.", id="d1")
         chunks = SemanticChunker(max_chunk_size=1000, similarity_threshold=0.0).chunk(doc)
@@ -250,7 +250,7 @@ class TestSemanticChunkerMetadata:
             assert chunk.metadata["sentence_count"] >= 1
 
     def test_similarity_threshold_in_metadata(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         doc = Document(content="Hello world. Foo bar.", id="d1")
         chunks = SemanticChunker(similarity_threshold=0.42).chunk(doc)
@@ -259,7 +259,7 @@ class TestSemanticChunkerMetadata:
             assert chunk.metadata.get("similarity_threshold") == 0.42
 
     def test_document_metadata_is_propagated(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         doc = Document(content="Hello world.", id="d1", metadata={"source": "test"})
         chunks = SemanticChunker().chunk(doc)
@@ -267,7 +267,7 @@ class TestSemanticChunkerMetadata:
         assert chunks[0].metadata.get("source") == "test"
 
     def test_metadata_dicts_are_fresh_per_chunk(self) -> None:
-        from pyrag.adapters.chunking.semantic import SemanticChunker
+        from ezrag.adapters.chunking.semantic import SemanticChunker
 
         text = "First sentence. Second sentence about dogs."
         doc = Document(content=text, id="d1", metadata={"key": "val"})
@@ -279,7 +279,7 @@ class TestSemanticChunkerMetadata:
             assert chunks[1].metadata.get("key") == "val"  # type: ignore[union-attr]
 
     def test_package_export(self) -> None:
-        from pyrag.adapters.chunking import SemanticChunker
+        from ezrag.adapters.chunking import SemanticChunker
 
         chunker = SemanticChunker()
         assert isinstance(chunker, ChunkerPort)

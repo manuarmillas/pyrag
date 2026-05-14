@@ -1,25 +1,25 @@
-# pyrag
+# ezrag
 
 A modular, hexagonal-architecture RAG SDK for Python.
 
 ## Install
 
 ```bash
-pip install pyrag
+pip install ezrag
 # optional extras
-pip install "pyrag[openai]"   # OpenAI embeddings + generation
-pip install "pyrag[ollama]"   # Ollama (local LLM) support
-pip install "pyrag[firestore]" # Firestore vector store
+pip install "ezrag[openai]"   # OpenAI embeddings + generation
+pip install "ezrag[ollama]"   # Ollama (local LLM) support
+pip install "ezrag[firestore]" # Firestore vector store
 ```
 
 ## Quickstart
 
 ```python
 import asyncio
-from pyrag import rag, Document
-from pyrag.embeddings import OpenAIEmbedder
-from pyrag.stores import InMemoryVectorStore
-from pyrag.generators import OpenAIGenerator
+from ezrag import rag, Document
+from ezrag.embeddings import OpenAIEmbedder
+from ezrag.stores import InMemoryVectorStore
+from ezrag.generators import OpenAIGenerator
 
 async def main() -> None:
     sdk = rag(

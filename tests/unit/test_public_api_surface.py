@@ -10,21 +10,21 @@ import importlib
 
 
 def test_rag_factory_exists() -> None:
-    import pyrag
+    import ezrag
 
-    assert hasattr(pyrag, "rag"), "pyrag.rag must exist"
+    assert hasattr(ezrag, "rag"), "ezrag.rag must exist"
 
 
 def test_rag_factory_returns_ragclient_with_no_args() -> None:
-    import pyrag
+    import ezrag
 
-    client = pyrag.rag()
-    assert isinstance(client, pyrag.RAGClient)
+    client = ezrag.rag()
+    assert isinstance(client, ezrag.RAGClient)
 
 
 def test_rag_factory_forwards_embedder() -> None:
-    from pyrag import rag, RAGClient
-    from pyrag.adapters.embeddings.fake import FakeEmbedder
+    from ezrag import rag, RAGClient
+    from ezrag.adapters.embeddings.fake import FakeEmbedder
 
     embedder = FakeEmbedder()
     client = rag(embedder=embedder)
@@ -34,7 +34,7 @@ def test_rag_factory_forwards_embedder() -> None:
 def test_rag_factory_keyword_only_signature() -> None:
     """rag(...) must reject positional args — all params must be keyword-only."""
     import inspect
-    from pyrag.facade import rag
+    from ezrag.facade import rag
 
     sig = inspect.signature(rag)
     for name, param in sig.parameters.items():
@@ -45,7 +45,7 @@ def test_rag_factory_keyword_only_signature() -> None:
 
 def test_rag_factory_has_same_params_as_ragclient_init() -> None:
     import inspect
-    from pyrag.facade import rag, RAGClient
+    from ezrag.facade import rag, RAGClient
 
     rag_params = set(inspect.signature(rag).parameters)
     ragclient_params = {
@@ -63,53 +63,53 @@ def test_rag_factory_has_same_params_as_ragclient_init() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_pyrag_embeddings_fakeembedder_is_same_class() -> None:
-    from pyrag.embeddings import FakeEmbedder as AliasClass
-    from pyrag.adapters.embeddings.fake import FakeEmbedder as DeepClass
+def test_ezrag_embeddings_fakeembedder_is_same_class() -> None:
+    from ezrag.embeddings import FakeEmbedder as AliasClass
+    from ezrag.adapters.embeddings.fake import FakeEmbedder as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_pyrag_embeddings_ollamaembedder_is_same_class() -> None:
-    from pyrag.embeddings import OllamaEmbedder as AliasClass
-    from pyrag.adapters.embeddings.ollama import OllamaEmbedder as DeepClass
+def test_ezrag_embeddings_ollamaembedder_is_same_class() -> None:
+    from ezrag.embeddings import OllamaEmbedder as AliasClass
+    from ezrag.adapters.embeddings.ollama import OllamaEmbedder as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_pyrag_stores_inmemoryvectorstore_is_same_class() -> None:
-    from pyrag.stores import InMemoryVectorStore as AliasClass
-    from pyrag.adapters.stores.memory import InMemoryVectorStore as DeepClass
+def test_ezrag_stores_inmemoryvectorstore_is_same_class() -> None:
+    from ezrag.stores import InMemoryVectorStore as AliasClass
+    from ezrag.adapters.stores.memory import InMemoryVectorStore as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_pyrag_generators_ollamagenerator_is_same_class() -> None:
-    from pyrag.generators import OllamaGenerator as AliasClass
-    from pyrag.adapters.generation.ollama import OllamaGenerator as DeepClass
+def test_ezrag_generators_ollamagenerator_is_same_class() -> None:
+    from ezrag.generators import OllamaGenerator as AliasClass
+    from ezrag.adapters.generation.ollama import OllamaGenerator as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_pyrag_chunkers_markdownchunker_is_same_class() -> None:
-    from pyrag.chunkers import MarkdownChunker as AliasClass
-    from pyrag.adapters.chunking.markdown import MarkdownChunker as DeepClass
+def test_ezrag_chunkers_markdownchunker_is_same_class() -> None:
+    from ezrag.chunkers import MarkdownChunker as AliasClass
+    from ezrag.adapters.chunking.markdown import MarkdownChunker as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_pyrag_chunkers_all_four_chunkers_accessible() -> None:
+def test_ezrag_chunkers_all_four_chunkers_accessible() -> None:
     """All four chunkers must resolve to their canonical deep-import counterparts."""
-    from pyrag.chunkers import (
+    from ezrag.chunkers import (
         MarkdownChunker,
         PassthroughChunker,
         RecursiveChunker,
         SemanticChunker,
     )
-    from pyrag.adapters.chunking.markdown import MarkdownChunker as DeepMarkdown
-    from pyrag.adapters.chunking.passthrough import PassthroughChunker as DeepPassthrough
-    from pyrag.adapters.chunking.recursive import RecursiveChunker as DeepRecursive
-    from pyrag.adapters.chunking.semantic import SemanticChunker as DeepSemantic
+    from ezrag.adapters.chunking.markdown import MarkdownChunker as DeepMarkdown
+    from ezrag.adapters.chunking.passthrough import PassthroughChunker as DeepPassthrough
+    from ezrag.adapters.chunking.recursive import RecursiveChunker as DeepRecursive
+    from ezrag.adapters.chunking.semantic import SemanticChunker as DeepSemantic
 
     assert MarkdownChunker is DeepMarkdown
     assert PassthroughChunker is DeepPassthrough
@@ -122,43 +122,43 @@ def test_pyrag_chunkers_all_four_chunkers_accessible() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_import_pyrag_embeddings_module_does_not_raise() -> None:
-    """pyrag.embeddings must expose at least FakeEmbedder and LocalEmbedder in __all__."""
-    mod = importlib.import_module("pyrag.embeddings")
+def test_import_ezrag_embeddings_module_does_not_raise() -> None:
+    """ezrag.embeddings must expose at least FakeEmbedder and LocalEmbedder in __all__."""
+    mod = importlib.import_module("ezrag.embeddings")
     assert "FakeEmbedder" in mod.__all__
     assert "LocalEmbedder" in mod.__all__
 
 
-def test_import_pyrag_stores_module_does_not_raise() -> None:
-    """pyrag.stores must expose InMemoryVectorStore in __all__."""
-    mod = importlib.import_module("pyrag.stores")
+def test_import_ezrag_stores_module_does_not_raise() -> None:
+    """ezrag.stores must expose InMemoryVectorStore in __all__."""
+    mod = importlib.import_module("ezrag.stores")
     assert "InMemoryVectorStore" in mod.__all__
 
 
-def test_import_pyrag_generators_module_does_not_raise() -> None:
-    """pyrag.generators must expose OllamaGenerator in __all__."""
-    mod = importlib.import_module("pyrag.generators")
+def test_import_ezrag_generators_module_does_not_raise() -> None:
+    """ezrag.generators must expose OllamaGenerator in __all__."""
+    mod = importlib.import_module("ezrag.generators")
     assert "OllamaGenerator" in mod.__all__
 
 
-def test_pyrag_embeddings_unknown_name_raises_attribute_error() -> None:
-    import pyrag.embeddings as emb
+def test_ezrag_embeddings_unknown_name_raises_attribute_error() -> None:
+    import ezrag.embeddings as emb
     import pytest
 
     with pytest.raises(AttributeError):
         _ = emb.NonExistentEmbedder  # type: ignore[attr-defined]
 
 
-def test_pyrag_stores_unknown_name_raises_attribute_error() -> None:
-    import pyrag.stores as stores
+def test_ezrag_stores_unknown_name_raises_attribute_error() -> None:
+    import ezrag.stores as stores
     import pytest
 
     with pytest.raises(AttributeError):
         _ = stores.NonExistentStore  # type: ignore[attr-defined]
 
 
-def test_pyrag_generators_unknown_name_raises_attribute_error() -> None:
-    import pyrag.generators as gens
+def test_ezrag_generators_unknown_name_raises_attribute_error() -> None:
+    import ezrag.generators as gens
     import pytest
 
     with pytest.raises(AttributeError):
@@ -171,7 +171,7 @@ def test_pyrag_generators_unknown_name_raises_attribute_error() -> None:
 
 
 def test_missing_dependency_error_is_import_error() -> None:
-    from pyrag.core.errors import MissingDependencyError
+    from ezrag.core.errors import MissingDependencyError
 
     err = MissingDependencyError("openai")
     assert isinstance(err, ImportError), "MissingDependencyError must be an ImportError"
@@ -190,11 +190,11 @@ def test_openai_embedder_raises_missing_dependency_when_openai_absent() -> None:
 
     import pytest
 
-    from pyrag.core.errors import MissingDependencyError
+    from ezrag.core.errors import MissingDependencyError
 
     # Temporarily hide the 'openai' package so the lazy import inside __init__ fails
     with mock.patch.dict(sys.modules, {"openai": None}):
-        from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+        from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
         with pytest.raises(MissingDependencyError):
             OpenAIEmbedder()
@@ -208,10 +208,10 @@ def test_openai_generator_raises_missing_dependency_when_openai_absent() -> None
 
     import pytest
 
-    from pyrag.core.errors import MissingDependencyError
+    from ezrag.core.errors import MissingDependencyError
 
     with mock.patch.dict(sys.modules, {"openai": None}):
-        from pyrag.adapters.generation.openai import OpenAIGenerator
+        from ezrag.adapters.generation.openai import OpenAIGenerator
 
         with pytest.raises(MissingDependencyError):
             OpenAIGenerator()
@@ -224,22 +224,22 @@ def test_openai_generator_raises_missing_dependency_when_openai_absent() -> None
 # Task 1.1 — LocalEmbedder canonical name, identity, and behavioral checks
 
 
-def test_local_embedder_importable_from_pyrag_embeddings() -> None:
-    """LocalEmbedder must be in pyrag.embeddings.__all__ (behavioral contract check)."""
-    import pyrag.embeddings as emb
-    assert "LocalEmbedder" in emb.__all__, "LocalEmbedder must be listed in pyrag.embeddings.__all__"
+def test_local_embedder_importable_from_ezrag_embeddings() -> None:
+    """LocalEmbedder must be in ezrag.embeddings.__all__ (behavioral contract check)."""
+    import ezrag.embeddings as emb
+    assert "LocalEmbedder" in emb.__all__, "LocalEmbedder must be listed in ezrag.embeddings.__all__"
 
 
 def test_local_embedder_is_fake_embedder() -> None:
-    from pyrag.embeddings import LocalEmbedder
-    from pyrag.adapters.embeddings.fake import FakeEmbedder
+    from ezrag.embeddings import LocalEmbedder
+    from ezrag.adapters.embeddings.fake import FakeEmbedder
 
     assert LocalEmbedder is FakeEmbedder
 
 
 def test_local_embedder_embed_query_returns_nonempty_float_vector() -> None:
     import asyncio
-    from pyrag.embeddings import LocalEmbedder
+    from ezrag.embeddings import LocalEmbedder
 
     result = asyncio.run(LocalEmbedder().embed_query("hello"))
     assert isinstance(result, list) and len(result) > 0
@@ -248,7 +248,7 @@ def test_local_embedder_embed_query_returns_nonempty_float_vector() -> None:
 
 def test_local_embedder_embed_documents_returns_correct_batch_length() -> None:
     import asyncio
-    from pyrag.embeddings import LocalEmbedder
+    from ezrag.embeddings import LocalEmbedder
 
     texts = ["foo", "bar", "baz"]
     result = asyncio.run(LocalEmbedder().embed_documents(texts))
@@ -259,7 +259,7 @@ def test_local_embedder_embed_documents_returns_correct_batch_length() -> None:
 def test_local_embedder_embed_query_is_deterministic() -> None:
     import asyncio
     import math
-    from pyrag.embeddings import LocalEmbedder
+    from ezrag.embeddings import LocalEmbedder
 
     embedder = LocalEmbedder()
     v1 = asyncio.run(embedder.embed_query("deterministic"))
@@ -272,14 +272,14 @@ def test_local_embedder_embed_query_is_deterministic() -> None:
 # Task 1.2 — Namespace behavioral checks and __all__ contract
 
 
-def test_pyrag_embeddings_all_contains_local_embedder() -> None:
-    import pyrag.embeddings as emb
+def test_ezrag_embeddings_all_contains_local_embedder() -> None:
+    import ezrag.embeddings as emb
 
     assert "LocalEmbedder" in emb.__all__
 
 
-def test_pyrag_embeddings_all_does_not_expose_unknown_names() -> None:
-    import pyrag.embeddings as emb
+def test_ezrag_embeddings_all_does_not_expose_unknown_names() -> None:
+    import ezrag.embeddings as emb
 
     for name in emb.__all__:
         # Every name in __all__ must resolve to a non-None, importable class/object
@@ -290,68 +290,68 @@ def test_pyrag_embeddings_all_does_not_expose_unknown_names() -> None:
         )
 
 
-def test_pyrag_embeddings_unknown_name_raises_attribute_error_triangulation() -> None:
+def test_ezrag_embeddings_unknown_name_raises_attribute_error_triangulation() -> None:
     """Second data point: a different unknown name also raises AttributeError."""
     import pytest
-    import pyrag.embeddings as emb
+    import ezrag.embeddings as emb
 
     with pytest.raises(AttributeError):
         _ = emb.AnotherNonExistentClass  # type: ignore[attr-defined]
 
 
-def test_pyrag_rerankers_import_does_not_raise() -> None:
-    """pyrag.rerankers must import cleanly and expose __all__."""
+def test_ezrag_rerankers_import_does_not_raise() -> None:
+    """ezrag.rerankers must import cleanly and expose __all__."""
     import importlib
-    mod = importlib.import_module("pyrag.rerankers")
+    mod = importlib.import_module("ezrag.rerankers")
     assert hasattr(mod, "__all__")
     assert isinstance(mod.__all__, list)
 
 
-def test_pyrag_rerankers_all_contains_three_rerankers() -> None:
-    import pyrag.rerankers as rerankers
+def test_ezrag_rerankers_all_contains_three_rerankers() -> None:
+    import ezrag.rerankers as rerankers
 
     assert "LocalReranker" in rerankers.__all__
     assert "CohereReranker" in rerankers.__all__
     assert "LLMReranker" in rerankers.__all__
 
 
-def test_pyrag_rerankers_local_resolves_to_adapter() -> None:
-    from pyrag.rerankers import LocalReranker as AliasClass
-    from pyrag.adapters.reranking.local import LocalReranker as DeepClass
+def test_ezrag_rerankers_local_resolves_to_adapter() -> None:
+    from ezrag.rerankers import LocalReranker as AliasClass
+    from ezrag.adapters.reranking.local import LocalReranker as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_pyrag_rerankers_cohere_resolves_to_adapter() -> None:
-    from pyrag.rerankers import CohereReranker as AliasClass
-    from pyrag.adapters.reranking.cohere import CohereReranker as DeepClass
+def test_ezrag_rerankers_cohere_resolves_to_adapter() -> None:
+    from ezrag.rerankers import CohereReranker as AliasClass
+    from ezrag.adapters.reranking.cohere import CohereReranker as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_pyrag_rerankers_llm_resolves_to_adapter() -> None:
-    from pyrag.rerankers import LLMReranker as AliasClass
-    from pyrag.adapters.reranking.llm import LLMReranker as DeepClass
+def test_ezrag_rerankers_llm_resolves_to_adapter() -> None:
+    from ezrag.rerankers import LLMReranker as AliasClass
+    from ezrag.adapters.reranking.llm import LLMReranker as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_pyrag_rerankers_unknown_name_raises_attribute_error() -> None:
+def test_ezrag_rerankers_unknown_name_raises_attribute_error() -> None:
     import pytest
-    import pyrag.rerankers as rerankers
+    import ezrag.rerankers as rerankers
 
     with pytest.raises(AttributeError):
         _ = rerankers.NonExistentReranker  # type: ignore[attr-defined]
 
 
-def test_import_pyrag_rerankers_does_not_import_cohere() -> None:
-    """Importing pyrag.rerankers must NOT eagerly import cohere (lazy guard)."""
+def test_import_ezrag_rerankers_does_not_import_cohere() -> None:
+    """Importing ezrag.rerankers must NOT eagerly import cohere (lazy guard)."""
     import sys
     import importlib
     import unittest.mock as mock
 
     with mock.patch.dict(sys.modules, {"cohere": None}):
-        mod = importlib.import_module("pyrag.rerankers")
+        mod = importlib.import_module("ezrag.rerankers")
         assert "LocalReranker" in mod.__all__
         assert "CohereReranker" in mod.__all__
         assert "LLMReranker" in mod.__all__
@@ -361,7 +361,7 @@ def test_import_pyrag_rerankers_does_not_import_cohere() -> None:
 
 
 def test_rag_returns_ragclient_type() -> None:
-    from pyrag import rag, RAGClient
+    from ezrag import rag, RAGClient
 
     client = rag()
     assert isinstance(client, RAGClient)
@@ -370,8 +370,8 @@ def test_rag_returns_ragclient_type() -> None:
 def test_facade_default_embedder_is_local_embedder() -> None:
     """RAGClient default embedder MUST be a LocalEmbedder instance (contract/behavior check)."""
     import asyncio
-    from pyrag.facade import RAGClient
-    from pyrag.embeddings import LocalEmbedder
+    from ezrag.facade import RAGClient
+    from ezrag.embeddings import LocalEmbedder
 
     client = RAGClient()
     # Exercise the default embedder by running an actual embed_query call through the client's
@@ -382,7 +382,7 @@ def test_facade_default_embedder_is_local_embedder() -> None:
         f"Default embedder must be LocalEmbedder, got {type(default_embedder).__name__}"
     )
     # Behavioral contract: the default embedder must produce non-empty float vectors
-    result = asyncio.run(default_embedder.embed_query("pyrag default"))
+    result = asyncio.run(default_embedder.embed_query("ezrag default"))
     assert isinstance(result, list) and len(result) > 0
     assert all(isinstance(v, float) for v in result)
 
@@ -393,7 +393,7 @@ def test_facade_default_embedder_is_local_embedder() -> None:
 
 
 def test_firestore_vector_store_module_imports_cleanly_when_google_absent() -> None:
-    """pyrag.adapters.stores.firestore must import cleanly even when google-cloud-firestore is absent.
+    """ezrag.adapters.stores.firestore must import cleanly even when google-cloud-firestore is absent.
 
     After beta-optional-deps-hardening: FirestoreVectorStore uses lazy constructor imports,
     so the module itself must be importable even when Google deps are masked.
@@ -417,7 +417,7 @@ def test_firestore_vector_store_module_imports_cleanly_when_google_absent() -> N
         "google.cloud": None,
     })
 
-    firestore_mod_key = "pyrag.adapters.stores.firestore"
+    firestore_mod_key = "ezrag.adapters.stores.firestore"
     original_mod = sys.modules.pop(firestore_mod_key, None)
 
     try:
@@ -427,7 +427,7 @@ def test_firestore_vector_store_module_imports_cleanly_when_google_absent() -> N
             assert hasattr(mod, "FirestoreVectorStore"), "FirestoreVectorStore must be accessible"
 
         # Verify instantiation fails with MissingDependencyError
-        from pyrag.core.errors import MissingDependencyError
+        from ezrag.core.errors import MissingDependencyError
         from unittest.mock import MagicMock
 
         # Re-unload to test under masked deps
@@ -435,7 +435,7 @@ def test_firestore_vector_store_module_imports_cleanly_when_google_absent() -> N
         with mock.patch.dict(sys.modules, google_mods):
             mod2 = importlib.import_module(firestore_mod_key)
             import pytest
-            with pytest.raises(MissingDependencyError, match="pyrag\\[firestore\\]"):
+            with pytest.raises(MissingDependencyError, match="ezrag\\[firestore\\]"):
                 mod2.FirestoreVectorStore(client=MagicMock())
     finally:
         if original_mod is not None:
@@ -449,61 +449,61 @@ def test_firestore_vector_store_module_imports_cleanly_when_google_absent() -> N
 # ---------------------------------------------------------------------------
 
 
-def test_missing_dependency_error_importable_from_pyrag() -> None:
-    """from pyrag import MissingDependencyError MUST succeed (core-exports spec)."""
-    from pyrag import MissingDependencyError  # noqa: F401 — import IS the assertion
+def test_missing_dependency_error_importable_from_ezrag() -> None:
+    """from ezrag import MissingDependencyError MUST succeed (core-exports spec)."""
+    from ezrag import MissingDependencyError  # noqa: F401 — import IS the assertion
 
     assert MissingDependencyError is not None
 
 
-def test_missing_dependency_error_is_subclass_of_pyrag_error_and_import_error() -> None:
-    """MissingDependencyError must be both a PyRAGError and an ImportError."""
-    from pyrag import MissingDependencyError
-    from pyrag.core.errors import PyRAGError
+def test_missing_dependency_error_is_subclass_of_ezrag_error_and_import_error() -> None:
+    """MissingDependencyError must be both an EzRAGError and an ImportError."""
+    from ezrag import MissingDependencyError
+    from ezrag.core.errors import EzRAGError
 
-    assert issubclass(MissingDependencyError, PyRAGError)
+    assert issubclass(MissingDependencyError, EzRAGError)
     assert issubclass(MissingDependencyError, ImportError)
 
 
-def test_missing_dependency_error_in_pyrag_all() -> None:
-    """MissingDependencyError must appear in pyrag.__all__."""
-    import pyrag
+def test_missing_dependency_error_in_ezrag_all() -> None:
+    """MissingDependencyError must appear in ezrag.__all__."""
+    import ezrag
 
-    assert "MissingDependencyError" in pyrag.__all__
+    assert "MissingDependencyError" in ezrag.__all__
 
 
-def test_pyrag_stores_pgvectorstore_in_all() -> None:
-    """PgVectorStore must be listed in pyrag.stores.__all__ (lazy — no eager import)."""
-    import pyrag.stores as stores
+def test_ezrag_stores_pgvectorstore_in_all() -> None:
+    """PgVectorStore must be listed in ezrag.stores.__all__ (lazy — no eager import)."""
+    import ezrag.stores as stores
 
     assert "PgVectorStore" in stores.__all__
 
 
-def test_pyrag_adapters_stores_pgvectorstore_in_all() -> None:
-    """PgVectorStore must be listed in pyrag.adapters.stores.__all__."""
-    import pyrag.adapters.stores as adapter_stores
+def test_ezrag_adapters_stores_pgvectorstore_in_all() -> None:
+    """PgVectorStore must be listed in ezrag.adapters.stores.__all__."""
+    import ezrag.adapters.stores as adapter_stores
 
     assert "PgVectorStore" in adapter_stores.__all__
 
 
-def test_pyrag_stores_pgvectorstore_lazy_resolves_to_adapter() -> None:
-    """pyrag.stores.PgVectorStore must resolve to the canonical adapter class."""
-    from pyrag.stores import PgVectorStore as AliasClass
-    from pyrag.adapters.stores.pgvector import PgVectorStore as DeepClass
+def test_ezrag_stores_pgvectorstore_lazy_resolves_to_adapter() -> None:
+    """ezrag.stores.PgVectorStore must resolve to the canonical adapter class."""
+    from ezrag.stores import PgVectorStore as AliasClass
+    from ezrag.adapters.stores.pgvector import PgVectorStore as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_pyrag_adapters_stores_pgvectorstore_lazy_resolves_to_adapter() -> None:
-    """pyrag.adapters.stores.PgVectorStore must resolve to the canonical adapter class."""
-    from pyrag.adapters.stores import PgVectorStore as AliasClass
-    from pyrag.adapters.stores.pgvector import PgVectorStore as DeepClass
+def test_ezrag_adapters_stores_pgvectorstore_lazy_resolves_to_adapter() -> None:
+    """ezrag.adapters.stores.PgVectorStore must resolve to the canonical adapter class."""
+    from ezrag.adapters.stores import PgVectorStore as AliasClass
+    from ezrag.adapters.stores.pgvector import PgVectorStore as DeepClass
 
     assert AliasClass is DeepClass
 
 
-def test_import_pyrag_stores_does_not_import_asyncpg() -> None:
-    """Importing pyrag.stores must NOT eagerly import asyncpg (lazy guard)."""
+def test_import_ezrag_stores_does_not_import_asyncpg() -> None:
+    """Importing ezrag.stores must NOT eagerly import asyncpg (lazy guard)."""
     import sys
     import importlib
     import unittest.mock as mock
@@ -511,5 +511,5 @@ def test_import_pyrag_stores_does_not_import_asyncpg() -> None:
     # Confirm that masking asyncpg does NOT break importing the namespace
     with mock.patch.dict(sys.modules, {"asyncpg": None, "pgvector": None}):
         # Re-import the namespace under the mask — must not raise
-        mod = importlib.import_module("pyrag.stores")
+        mod = importlib.import_module("ezrag.stores")
         assert "PgVectorStore" in mod.__all__

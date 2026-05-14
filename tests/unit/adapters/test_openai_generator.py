@@ -14,12 +14,12 @@ import pytest
 
 def test_openai_generator_raises_missing_dependency_when_openai_not_installed() -> None:
     """When openai package is absent, MissingDependencyError is raised on init."""
-    from pyrag.core.errors import MissingDependencyError
+    from ezrag.core.errors import MissingDependencyError
 
     with patch.dict(sys.modules, {"openai": None}):
         from importlib import reload
 
-        import pyrag.adapters.generation.openai as _mod
+        import ezrag.adapters.generation.openai as _mod
 
         reload(_mod)
         with pytest.raises(MissingDependencyError, match="openai"):
@@ -29,7 +29,7 @@ def test_openai_generator_raises_missing_dependency_when_openai_not_installed() 
 def test_openai_generator_uses_injected_client_without_import() -> None:
     """Constructor with injected client stores the default model string."""
     mock_client = MagicMock()
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(client=mock_client)
     assert generator._model == "gpt-4o-mini"
@@ -48,7 +48,7 @@ async def test_generate_returns_content_string() -> None:
     response.choices = [MagicMock(message=MagicMock(content="The answer is 42."))]
     mock_client.chat.completions.create = AsyncMock(return_value=response)
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(client=mock_client)
     result = await generator.generate("What is the answer?", ["Context about 42."])
@@ -64,7 +64,7 @@ async def test_generate_returns_empty_string_when_content_is_none() -> None:
     response.choices = [MagicMock(message=MagicMock(content=None))]
     mock_client.chat.completions.create = AsyncMock(return_value=response)
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(client=mock_client)
     result = await generator.generate("query", ["context"])
@@ -81,7 +81,7 @@ async def test_generate_puts_system_prompt_first() -> None:
     mock_client.chat.completions.create = AsyncMock(return_value=response)
 
     system_prompt = "You are a helpful RAG assistant."
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(system_prompt=system_prompt, client=mock_client)
     await generator.generate("question", ["ctx"])
@@ -101,7 +101,7 @@ async def test_generate_includes_context_and_query_in_user_message() -> None:
     response.choices = [MagicMock(message=MagicMock(content="answer"))]
     mock_client.chat.completions.create = AsyncMock(return_value=response)
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(client=mock_client)
     await generator.generate("What is X?", ["fact one", "fact two"])
@@ -121,7 +121,7 @@ async def test_generate_formats_context_and_query_correctly() -> None:
     response.choices = [MagicMock(message=MagicMock(content="r"))]
     mock_client.chat.completions.create = AsyncMock(return_value=response)
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(client=mock_client)
     await generator.generate("my query", ["ctx section"])
@@ -139,7 +139,7 @@ async def test_generate_passes_model_to_sdk() -> None:
     response.choices = [MagicMock(message=MagicMock(content="ok"))]
     mock_client.chat.completions.create = AsyncMock(return_value=response)
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(model="gpt-4o-mini", client=mock_client)
     await generator.generate("q", ["c"])
@@ -154,8 +154,8 @@ async def test_generate_wraps_sdk_exception_in_pipeline_error() -> None:
     mock_client = MagicMock()
     mock_client.chat.completions.create = AsyncMock(side_effect=RuntimeError("chat boom"))
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
-    from pyrag.core.errors import PipelineError
+    from ezrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.core.errors import PipelineError
 
     generator = OpenAIGenerator(client=mock_client)
     with pytest.raises(PipelineError, match="chat boom"):
@@ -195,7 +195,7 @@ async def test_generate_stream_calls_sdk_with_stream_true() -> None:
     mock_client = MagicMock()
     mock_client.chat.completions.create = MagicMock(return_value=_make_async_stream(["hello"]))
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(client=mock_client)
     async for _ in generator.generate_stream("q", ["ctx"]):
@@ -213,7 +213,7 @@ async def test_generate_stream_yields_ordered_truthy_chunks() -> None:
         return_value=_make_async_stream(["Hello", " ", "world"])
     )
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(client=mock_client)
     tokens: list[str] = []
@@ -246,7 +246,7 @@ async def test_generate_stream_skips_none_and_empty_chunks() -> None:
     mock_client = MagicMock()
     mock_client.chat.completions.create = MagicMock(return_value=FakeStreamWithNone())
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.adapters.generation.openai import OpenAIGenerator
 
     generator = OpenAIGenerator(client=mock_client)
     tokens: list[str] = []
@@ -264,8 +264,8 @@ async def test_generate_stream_wraps_failure_in_pipeline_error() -> None:
         side_effect=RuntimeError("stream exploded")
     )
 
-    from pyrag.adapters.generation.openai import OpenAIGenerator
-    from pyrag.core.errors import PipelineError
+    from ezrag.adapters.generation.openai import OpenAIGenerator
+    from ezrag.core.errors import PipelineError
 
     generator = OpenAIGenerator(client=mock_client)
     with pytest.raises(PipelineError, match="stream exploded"):

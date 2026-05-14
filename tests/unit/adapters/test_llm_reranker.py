@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from pyrag.core.models import SearchResult
+from ezrag.core.models import SearchResult
 
 
 @pytest.mark.asyncio
 async def test_llm_reranker_makes_n_generate_calls() -> None:
     """N results produce exactly N generate() calls."""
-    from pyrag.adapters.reranking.llm import LLMReranker
+    from ezrag.adapters.reranking.llm import LLMReranker
 
     gen = MagicMock()
     gen.generate = AsyncMock(return_value="0.5")
@@ -27,7 +27,7 @@ async def test_llm_reranker_makes_n_generate_calls() -> None:
 @pytest.mark.asyncio
 async def test_llm_reranker_parses_valid_float() -> None:
     """A clean numeric response is parsed as the score."""
-    from pyrag.adapters.reranking.llm import LLMReranker
+    from ezrag.adapters.reranking.llm import LLMReranker
 
     gen = MagicMock()
     gen.generate = AsyncMock(return_value="0.85")
@@ -43,7 +43,7 @@ async def test_llm_reranker_parses_valid_float() -> None:
 @pytest.mark.asyncio
 async def test_llm_reranker_parses_prose_containing_float() -> None:
     """A prose response containing a number extracts the first float."""
-    from pyrag.adapters.reranking.llm import LLMReranker
+    from ezrag.adapters.reranking.llm import LLMReranker
 
     gen = MagicMock()
     gen.generate = AsyncMock(return_value="The relevance score is 0.75 for this document.")
@@ -59,7 +59,7 @@ async def test_llm_reranker_parses_prose_containing_float() -> None:
 @pytest.mark.asyncio
 async def test_llm_reranker_fallback_on_invalid_string() -> None:
     """A response without any numeric token falls back to 0.0."""
-    from pyrag.adapters.reranking.llm import LLMReranker
+    from ezrag.adapters.reranking.llm import LLMReranker
 
     gen = MagicMock()
     gen.generate = AsyncMock(return_value="no number here")
@@ -75,7 +75,7 @@ async def test_llm_reranker_fallback_on_invalid_string() -> None:
 @pytest.mark.asyncio
 async def test_llm_reranker_fallback_on_generator_exception() -> None:
     """If the generator raises, the fallback score is used."""
-    from pyrag.adapters.reranking.llm import LLMReranker
+    from ezrag.adapters.reranking.llm import LLMReranker
 
     gen = MagicMock()
     gen.generate = AsyncMock(side_effect=RuntimeError("boom"))
@@ -91,7 +91,7 @@ async def test_llm_reranker_fallback_on_generator_exception() -> None:
 @pytest.mark.asyncio
 async def test_llm_reranker_sorts_descending() -> None:
     """Results are returned sorted by score descending and originals are preserved."""
-    from pyrag.adapters.reranking.llm import LLMReranker
+    from ezrag.adapters.reranking.llm import LLMReranker
 
     gen = MagicMock()
     gen.generate = AsyncMock(side_effect=["0.2", "0.9", "0.5"])
@@ -114,7 +114,7 @@ async def test_llm_reranker_sorts_descending() -> None:
 @pytest.mark.asyncio
 async def test_llm_reranker_clamps_score_above_one() -> None:
     """Scores above 1.0 are clamped to 1.0."""
-    from pyrag.adapters.reranking.llm import LLMReranker
+    from ezrag.adapters.reranking.llm import LLMReranker
 
     gen = MagicMock()
     gen.generate = AsyncMock(return_value="1.5")
@@ -129,7 +129,7 @@ async def test_llm_reranker_clamps_score_above_one() -> None:
 @pytest.mark.asyncio
 async def test_llm_reranker_clamps_score_below_zero() -> None:
     """Scores below 0.0 are clamped to 0.0."""
-    from pyrag.adapters.reranking.llm import LLMReranker
+    from ezrag.adapters.reranking.llm import LLMReranker
 
     gen = MagicMock()
     gen.generate = AsyncMock(return_value="-0.3")

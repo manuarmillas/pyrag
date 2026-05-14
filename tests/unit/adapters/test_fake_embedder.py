@@ -4,7 +4,7 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_fake_embedder_returns_list_of_floats() -> None:
-    from pyrag.adapters.embeddings.fake import FakeEmbedder
+    from ezrag.adapters.embeddings.fake import FakeEmbedder
 
     embedder = FakeEmbedder()
     result = await embedder.embed_query("hello world")
@@ -15,7 +15,7 @@ async def test_fake_embedder_returns_list_of_floats() -> None:
 
 @pytest.mark.asyncio
 async def test_fake_embedder_deterministic_same_text() -> None:
-    from pyrag.adapters.embeddings.fake import FakeEmbedder
+    from ezrag.adapters.embeddings.fake import FakeEmbedder
 
     embedder = FakeEmbedder()
     v1 = await embedder.embed_query("same text")
@@ -25,7 +25,7 @@ async def test_fake_embedder_deterministic_same_text() -> None:
 
 @pytest.mark.asyncio
 async def test_fake_embedder_different_texts_differ() -> None:
-    from pyrag.adapters.embeddings.fake import FakeEmbedder
+    from ezrag.adapters.embeddings.fake import FakeEmbedder
 
     embedder = FakeEmbedder()
     v1 = await embedder.embed_query("apple")
@@ -35,7 +35,7 @@ async def test_fake_embedder_different_texts_differ() -> None:
 
 @pytest.mark.asyncio
 async def test_fake_embedder_embed_documents_batch() -> None:
-    from pyrag.adapters.embeddings.fake import FakeEmbedder
+    from ezrag.adapters.embeddings.fake import FakeEmbedder
 
     embedder = FakeEmbedder()
     texts = ["doc one", "doc two", "doc three"]

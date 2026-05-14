@@ -5,8 +5,8 @@ import pytest
 @pytest.mark.asyncio
 async def test_query_returns_results_from_ingested_docs() -> None:
     """Standard query retrieval: ingest then query returns relevant chunks."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     client = RAGClient()
     await client.ingest([Document(content="Photosynthesis converts light to energy.", id="d1")])
@@ -20,8 +20,8 @@ async def test_query_returns_results_from_ingested_docs() -> None:
 @pytest.mark.asyncio
 async def test_query_top_k_limits_results() -> None:
     """top_k correctly limits the number of returned results."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     client = RAGClient()
     docs = [Document(content=f"Document number {i}.", id=f"d{i}") for i in range(5)]
@@ -34,8 +34,8 @@ async def test_query_top_k_limits_results() -> None:
 @pytest.mark.asyncio
 async def test_query_namespace_filters_results() -> None:
     """Query with namespace returns only vectors in that namespace."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     client = RAGClient()
     await client.ingest([Document(content="In namespace A.", id="a1")], namespace="ns-a")
@@ -49,9 +49,9 @@ async def test_query_namespace_filters_results() -> None:
 @pytest.mark.asyncio
 async def test_query_embedding_failure_raises_embedding_error() -> None:
     """EmbeddingError is raised when the embedder fails during query."""
-    from pyrag import RAGClient
-    from pyrag.core.errors import EmbeddingError
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag import RAGClient
+    from ezrag.core.errors import EmbeddingError
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
 
     class BrokenEmbedder:
         async def embed_documents(self, texts):
@@ -70,9 +70,9 @@ async def test_query_embedding_failure_raises_embedding_error() -> None:
 @pytest.mark.asyncio
 async def test_query_store_failure_raises_vector_store_error() -> None:
     """VectorStoreError is raised when the store fails during search."""
-    from pyrag import RAGClient
-    from pyrag.core.errors import VectorStoreError
-    from pyrag.adapters.embeddings.fake import FakeEmbedder
+    from ezrag import RAGClient
+    from ezrag.core.errors import VectorStoreError
+    from ezrag.adapters.embeddings.fake import FakeEmbedder
 
     class BrokenStore:
         async def upsert(self, vectors):
@@ -91,8 +91,8 @@ async def test_query_store_failure_raises_vector_store_error() -> None:
 @pytest.mark.asyncio
 async def test_query_without_generator_has_no_generated_answer() -> None:
     """QueryResult.generated_answer is None when no GeneratorPort is configured."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     client = RAGClient()
     await client.ingest([Document(content="Some content.", id="d1")])
@@ -104,8 +104,8 @@ async def test_query_without_generator_has_no_generated_answer() -> None:
 @pytest.mark.asyncio
 async def test_query_with_generator_does_not_generate() -> None:
     """After refactor: QueryResult.generated_answer is always None — query is retrieval-only."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     class StubGenerator:
         async def generate(self, query: str, context: list[str]) -> str:
@@ -127,8 +127,8 @@ async def test_query_and_generate_share_identical_retrieval() -> None:
     helper and therefore return the same chunk set (same IDs, same order) when
     issued with identical query/top_k/namespace parameters.
     """
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     class StubGenerator:
         async def generate(self, query: str, context: list[str]) -> str:
@@ -167,8 +167,8 @@ async def test_query_and_generate_share_identical_retrieval() -> None:
 @pytest.mark.asyncio
 async def test_query_does_not_call_generator_even_if_provided() -> None:
     """After refactor: query MUST NOT invoke the generator even when one is configured."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     calls: list[str] = []
 

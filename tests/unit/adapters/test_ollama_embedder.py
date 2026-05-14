@@ -14,8 +14,8 @@ import httpx
 
 
 def test_ollama_embedder_module_imports_cleanly_without_httpx() -> None:
-    """pyrag.adapters.embeddings.ollama must import without raising when httpx is masked."""
-    mod_key = "pyrag.adapters.embeddings.ollama"
+    """ezrag.adapters.embeddings.ollama must import without raising when httpx is masked."""
+    mod_key = "ezrag.adapters.embeddings.ollama"
     original = sys.modules.pop(mod_key, None)
     try:
         with pytest.MonkeyPatch().context() as mp:
@@ -32,16 +32,16 @@ def test_ollama_embedder_module_imports_cleanly_without_httpx() -> None:
 
 
 def test_ollama_embedder_raises_missing_dependency_error_when_httpx_absent() -> None:
-    """OllamaEmbedder() must raise MissingDependencyError with pyrag[ollama] hint when httpx absent."""
-    from pyrag.core.errors import MissingDependencyError
+    """OllamaEmbedder() must raise MissingDependencyError with ezrag[ollama] hint when httpx absent."""
+    from ezrag.core.errors import MissingDependencyError
 
-    mod_key = "pyrag.adapters.embeddings.ollama"
+    mod_key = "ezrag.adapters.embeddings.ollama"
     original = sys.modules.pop(mod_key, None)
     try:
         with pytest.MonkeyPatch().context() as mp:
             mp.setitem(sys.modules, "httpx", None)
             mod = importlib.import_module(mod_key)
-            with pytest.raises(MissingDependencyError, match="pyrag\\[ollama\\]"):
+            with pytest.raises(MissingDependencyError, match="ezrag\\[ollama\\]"):
                 mod.OllamaEmbedder()
     finally:
         if original is not None:
@@ -52,7 +52,7 @@ def test_ollama_embedder_raises_missing_dependency_error_when_httpx_absent() -> 
 
 def test_ollama_embedder_missing_dependency_error_is_import_error() -> None:
     """MissingDependencyError raised by OllamaEmbedder must also be an ImportError."""
-    mod_key = "pyrag.adapters.embeddings.ollama"
+    mod_key = "ezrag.adapters.embeddings.ollama"
     original = sys.modules.pop(mod_key, None)
     try:
         with pytest.MonkeyPatch().context() as mp:
@@ -74,7 +74,7 @@ def test_ollama_embedder_missing_dependency_error_is_import_error() -> None:
 
 def test_ollama_embedder_default_base_url() -> None:
     """OllamaEmbedder defaults to http://localhost:11434."""
-    from pyrag.adapters.embeddings.ollama import OllamaEmbedder
+    from ezrag.adapters.embeddings.ollama import OllamaEmbedder
 
     embedder = OllamaEmbedder(client=httpx.AsyncClient())
     assert embedder._base_url == "http://localhost:11434"
@@ -83,15 +83,15 @@ def test_ollama_embedder_default_base_url() -> None:
 def test_ollama_embedder_injected_client_is_used() -> None:
     """OllamaEmbedder stores the injected client."""
     custom_client = httpx.AsyncClient()
-    from pyrag.adapters.embeddings.ollama import OllamaEmbedder
+    from ezrag.adapters.embeddings.ollama import OllamaEmbedder
 
     embedder = OllamaEmbedder(client=custom_client)
     assert embedder._client is custom_client
 
 
 def test_ollama_embedder_exported_from_adapters_embeddings() -> None:
-    """OllamaEmbedder is importable from pyrag.adapters.embeddings and is a class."""
-    from pyrag.adapters.embeddings import OllamaEmbedder
+    """OllamaEmbedder is importable from ezrag.adapters.embeddings and is a class."""
+    from ezrag.adapters.embeddings import OllamaEmbedder
     import inspect
 
     assert inspect.isclass(OllamaEmbedder)
@@ -115,7 +115,7 @@ async def test_embed_query_posts_to_api_embeddings_and_returns_floats(
         respx.post("http://localhost:11434/api/embeddings").mock(
             return_value=Response(200, json={"embedding": [0.1, 0.2, 0.3]})
         )
-        from pyrag.adapters.embeddings.ollama import OllamaEmbedder
+        from ezrag.adapters.embeddings.ollama import OllamaEmbedder
 
         embedder = OllamaEmbedder()
         result = await embedder.embed_query("hello")
@@ -139,7 +139,7 @@ async def test_embed_query_sends_correct_model_and_prompt() -> None:
 
     with respx.mock:
         respx.post("http://localhost:11434/api/embeddings").mock(side_effect=capture)
-        from pyrag.adapters.embeddings.ollama import OllamaEmbedder
+        from ezrag.adapters.embeddings.ollama import OllamaEmbedder
 
         embedder = OllamaEmbedder(model="nomic-embed-text")
         await embedder.embed_query("test input")
@@ -168,7 +168,7 @@ async def test_embed_documents_makes_n_sequential_requests() -> None:
 
     with respx.mock:
         respx.post("http://localhost:11434/api/embeddings").mock(side_effect=count_call)
-        from pyrag.adapters.embeddings.ollama import OllamaEmbedder
+        from ezrag.adapters.embeddings.ollama import OllamaEmbedder
 
         embedder = OllamaEmbedder()
         result = await embedder.embed_documents(["doc1", "doc2", "doc3"])
@@ -196,7 +196,7 @@ async def test_embed_documents_preserves_order() -> None:
         respx.post("http://localhost:11434/api/embeddings").mock(
             side_effect=record_and_respond
         )
-        from pyrag.adapters.embeddings.ollama import OllamaEmbedder
+        from ezrag.adapters.embeddings.ollama import OllamaEmbedder
 
         embedder = OllamaEmbedder()
         result = await embedder.embed_documents(["first", "second"])
@@ -215,13 +215,13 @@ async def test_embed_documents_preserves_order() -> None:
 async def test_embed_query_translates_request_error_to_embedding_error() -> None:
     """httpx.RequestError is translated to EmbeddingError."""
     import respx
-    from pyrag.core.errors import EmbeddingError
+    from ezrag.core.errors import EmbeddingError
 
     with respx.mock:
         respx.post("http://localhost:11434/api/embeddings").mock(
             side_effect=httpx.ConnectError("connection refused")
         )
-        from pyrag.adapters.embeddings.ollama import OllamaEmbedder
+        from ezrag.adapters.embeddings.ollama import OllamaEmbedder
 
         embedder = OllamaEmbedder()
         with pytest.raises(EmbeddingError):
@@ -233,13 +233,13 @@ async def test_embed_query_translates_http_status_error_to_embedding_error() -> 
     """Non-2xx HTTP response is translated to EmbeddingError."""
     import respx
     from httpx import Response
-    from pyrag.core.errors import EmbeddingError
+    from ezrag.core.errors import EmbeddingError
 
     with respx.mock:
         respx.post("http://localhost:11434/api/embeddings").mock(
             return_value=Response(500, text="Internal Server Error")
         )
-        from pyrag.adapters.embeddings.ollama import OllamaEmbedder
+        from ezrag.adapters.embeddings.ollama import OllamaEmbedder
 
         embedder = OllamaEmbedder()
         with pytest.raises(EmbeddingError):
@@ -251,13 +251,13 @@ async def test_embed_query_translates_invalid_json_to_embedding_error() -> None:
     """Missing embedding key in response is translated to EmbeddingError."""
     import respx
     from httpx import Response
-    from pyrag.core.errors import EmbeddingError
+    from ezrag.core.errors import EmbeddingError
 
     with respx.mock:
         respx.post("http://localhost:11434/api/embeddings").mock(
             return_value=Response(200, json={"wrong_key": "no embedding here"})
         )
-        from pyrag.adapters.embeddings.ollama import OllamaEmbedder
+        from ezrag.adapters.embeddings.ollama import OllamaEmbedder
 
         embedder = OllamaEmbedder()
         with pytest.raises(EmbeddingError, match="invalid Ollama response"):

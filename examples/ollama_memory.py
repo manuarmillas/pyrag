@@ -1,7 +1,7 @@
 """ollama_memory.py — Ollama embedder + in-memory store.
 
 Prerequisites:
-  pip install "pyrag[ollama]"
+  pip install "ezrag[ollama]"
   Install Ollama: https://ollama.com/
   Start service: ollama serve
   Pull models:
@@ -14,10 +14,10 @@ import asyncio
 
 from dotenv import load_dotenv
 
-from pyrag import Document, rag
-from pyrag.embeddings import OllamaEmbedder
-from pyrag.generators import OllamaGenerator
-from pyrag.stores import InMemoryVectorStore
+from ezrag import Document, rag
+from ezrag.embeddings import OllamaEmbedder
+from ezrag.generators import OllamaGenerator
+from ezrag.stores import InMemoryVectorStore
 
 load_dotenv()
 

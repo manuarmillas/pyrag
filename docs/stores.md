@@ -5,7 +5,7 @@
 `InMemoryVectorStore` keeps vectors in process memory. It is the default and requires no setup.
 
 ```python
-from pyrag.stores import InMemoryVectorStore
+from ezrag.stores import InMemoryVectorStore
 
 store = InMemoryVectorStore()
 ```
@@ -17,12 +17,12 @@ store = InMemoryVectorStore()
 `FirestoreVectorStore` persists vectors in Google Cloud Firestore using native vector search.
 
 ```bash
-pip install "pyrag[firestore]"
+pip install "ezrag[firestore]"
 ```
 
 ```python
 from google.cloud.firestore import AsyncClient
-from pyrag.stores import FirestoreVectorStore
+from ezrag.stores import FirestoreVectorStore
 
 fs_client = AsyncClient(project="my-gcp-project")
 store = FirestoreVectorStore(
@@ -67,7 +67,7 @@ Embedding dimensions must stay consistent within the collection.
 ### Installation
 
 ```bash
-pip install "pyrag[pgvector]"
+pip install "ezrag[pgvector]"
 ```
 
 ### PostgreSQL prerequisites
@@ -97,7 +97,7 @@ CREATE INDEX ON vectors USING ivfflat (embedding vector_cosine_ops) WITH (lists 
 
 ```python
 import asyncpg
-from pyrag.stores import PgVectorStore
+from ezrag.stores import PgVectorStore
 
 pool = await asyncpg.create_pool(dsn="postgresql://user:pass@localhost/mydb")
 
@@ -110,7 +110,7 @@ See [`examples/openai_pgvector.py`](../examples/openai_pgvector.py) for a comple
 
 ```python
 import asyncpg
-from pyrag.stores import PgVectorStore
+from ezrag.stores import PgVectorStore
 
 conn = await asyncpg.connect(dsn="postgresql://user:pass@localhost/mydb")
 
@@ -120,7 +120,7 @@ store = PgVectorStore(connection=conn)
 ### Error handling
 
 ```python
-from pyrag import MissingDependencyError, VectorStoreError
+from ezrag import MissingDependencyError, VectorStoreError
 
 try:
     store = PgVectorStore(pool=pool)

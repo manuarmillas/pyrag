@@ -4,8 +4,8 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_memory_store_upsert_and_search() -> None:
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Vector
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Vector
 
     store = InMemoryVectorStore()
     vec = Vector(
@@ -25,8 +25,8 @@ async def test_memory_store_upsert_and_search() -> None:
 
 @pytest.mark.asyncio
 async def test_memory_store_returns_top_k() -> None:
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Vector
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Vector
 
     store = InMemoryVectorStore()
     for i in range(5):
@@ -44,8 +44,8 @@ async def test_memory_store_returns_top_k() -> None:
 
 @pytest.mark.asyncio
 async def test_memory_store_isolation_new_instance_empty() -> None:
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Vector
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Vector
 
     store1 = InMemoryVectorStore()
     await store1.upsert([Vector(
@@ -59,8 +59,8 @@ async def test_memory_store_isolation_new_instance_empty() -> None:
 
 @pytest.mark.asyncio
 async def test_memory_store_namespace_filter() -> None:
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Vector
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Vector
 
     store = InMemoryVectorStore()
     await store.upsert([Vector(
@@ -78,8 +78,8 @@ async def test_memory_store_namespace_filter() -> None:
 
 @pytest.mark.asyncio
 async def test_memory_store_filter_matching_metadata() -> None:
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Vector
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Vector
 
     store = InMemoryVectorStore()
     await store.upsert([
@@ -95,8 +95,8 @@ async def test_memory_store_filter_matching_metadata() -> None:
 
 @pytest.mark.asyncio
 async def test_memory_store_filter_non_matching_returns_empty() -> None:
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Vector
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Vector
 
     store = InMemoryVectorStore()
     await store.upsert([
@@ -109,8 +109,8 @@ async def test_memory_store_filter_non_matching_returns_empty() -> None:
 
 @pytest.mark.asyncio
 async def test_memory_store_filter_none_returns_all() -> None:
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Vector
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Vector
 
     store = InMemoryVectorStore()
     await store.upsert([
@@ -126,8 +126,8 @@ async def test_memory_store_filter_none_returns_all() -> None:
 @pytest.mark.asyncio
 async def test_memory_store_filter_with_namespace() -> None:
     """filter and namespace are orthogonal; both must apply."""
-    from pyrag.adapters.stores.memory import InMemoryVectorStore
-    from pyrag.core.models import Vector
+    from ezrag.adapters.stores.memory import InMemoryVectorStore
+    from ezrag.core.models import Vector
 
     store = InMemoryVectorStore()
     await store.upsert([

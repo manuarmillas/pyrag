@@ -1,8 +1,8 @@
 """Task 1.4 RED: Chunk construction, validation, domain exceptions."""
 import pytest
-from pyrag.core.models import Document, Chunk
-from pyrag.core.errors import PyRAGError, ValidationError
-from pyrag.core.validation import validate_document, validate_query, validate_top_k, validate_vector_values, validate_chunk, validate_chunker_config, validate_semantic_chunker_config
+from ezrag.core.models import Document, Chunk
+from ezrag.core.errors import EzRAGError, ValidationError
+from ezrag.core.validation import validate_document, validate_query, validate_top_k, validate_vector_values, validate_chunk, validate_chunker_config, validate_semantic_chunker_config
 
 
 class TestChunkConstruction:
@@ -76,9 +76,9 @@ class TestValidation:
 
 
 class TestErrors:
-    def test_validation_error_is_pyrag_error(self) -> None:
+    def test_validation_error_is_ezrag_error(self) -> None:
         err = ValidationError("bad input")
-        assert isinstance(err, PyRAGError)
+        assert isinstance(err, EzRAGError)
 
     def test_error_message_preserved(self) -> None:
         err = ValidationError("top_k must be positive")
@@ -218,7 +218,7 @@ class TestValidateSemanticChunkerConfig:
 
 class TestGenerateResult:
     def test_generate_result_required_fields(self) -> None:
-        from pyrag.core.models import GenerateResult
+        from ezrag.core.models import GenerateResult
 
         result = GenerateResult(
             query="what is RAG?",
@@ -230,7 +230,7 @@ class TestGenerateResult:
         assert result.namespace is None
 
     def test_generate_result_with_sources_and_namespace(self) -> None:
-        from pyrag.core.models import GenerateResult, SearchResult
+        from ezrag.core.models import GenerateResult, SearchResult
 
         sr: SearchResult[dict] = SearchResult(
             id="c1", score=0.9, content="Some content.", metadata={}, document_id="d1"
@@ -247,20 +247,20 @@ class TestGenerateResult:
 
 
 class TestGenerationError:
-    def test_generation_error_is_pyrag_error(self) -> None:
-        from pyrag.core.errors import GenerationError
+    def test_generation_error_is_ezrag_error(self) -> None:
+        from ezrag.core.errors import GenerationError
 
         err = GenerationError("generator failed")
-        assert isinstance(err, PyRAGError)
+        assert isinstance(err, EzRAGError)
 
     def test_generation_error_exported_from_package(self) -> None:
-        from pyrag import GenerationError  # type: ignore[attr-defined]
+        from ezrag import GenerationError  # type: ignore[attr-defined]
 
         err = GenerationError("adapter error")
         assert str(err) == "adapter error"
 
     def test_generate_result_exported_from_package(self) -> None:
-        from pyrag import GenerateResult  # type: ignore[attr-defined]
+        from ezrag import GenerateResult  # type: ignore[attr-defined]
 
         result = GenerateResult(query="q", answer="a")
         assert result.query == "q"

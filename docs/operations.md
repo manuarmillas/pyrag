@@ -7,7 +7,7 @@ All operations are async and available on the `RAGClient` returned by `rag()`.
 Index a list of `Document` objects.
 
 ```python
-from pyrag import rag, Document
+from ezrag import rag, Document
 
 sdk = rag()
 await sdk.ingest([

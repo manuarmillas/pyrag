@@ -14,7 +14,7 @@ import pytest
 
 def _make_vector(id: str = "v1", values: list[float] | None = None, namespace: str | None = None,
                  metadata: dict | None = None):
-    from pyrag.core.models import Vector
+    from ezrag.core.models import Vector
 
     return Vector(
         id=id,
@@ -28,7 +28,7 @@ def _make_vector(id: str = "v1", values: list[float] | None = None, namespace: s
 
 
 def _make_store(client=None, collection: str = "vectors"):
-    from pyrag.adapters.stores.firestore import FirestoreVectorStore
+    from ezrag.adapters.stores.firestore import FirestoreVectorStore
 
     if client is None:
         client = MagicMock()
@@ -40,8 +40,8 @@ def _make_store(client=None, collection: str = "vectors"):
 # ---------------------------------------------------------------------------
 
 def test_firestore_module_imports_cleanly_when_google_deps_absent() -> None:
-    """pyrag.adapters.stores.firestore must import without raising when google-cloud-firestore is masked."""
-    mod_key = "pyrag.adapters.stores.firestore"
+    """ezrag.adapters.stores.firestore must import without raising when google-cloud-firestore is masked."""
+    mod_key = "ezrag.adapters.stores.firestore"
     original = sys.modules.pop(mod_key, None)
     google_mask = {
         "google.cloud.firestore": None,
@@ -65,10 +65,10 @@ def test_firestore_module_imports_cleanly_when_google_deps_absent() -> None:
 
 
 def test_firestore_store_raises_missing_dependency_error_on_instantiation_when_google_absent() -> None:
-    """FirestoreVectorStore(...) must raise MissingDependencyError with pyrag[firestore] hint when google-cloud-firestore is absent."""
-    from pyrag.core.errors import MissingDependencyError
+    """FirestoreVectorStore(...) must raise MissingDependencyError with ezrag[firestore] hint when google-cloud-firestore is absent."""
+    from ezrag.core.errors import MissingDependencyError
 
-    mod_key = "pyrag.adapters.stores.firestore"
+    mod_key = "ezrag.adapters.stores.firestore"
     original = sys.modules.pop(mod_key, None)
     google_mask = {
         "google.cloud.firestore": None,
@@ -83,7 +83,7 @@ def test_firestore_store_raises_missing_dependency_error_on_instantiation_when_g
                 mp.setitem(sys.modules, k, v)
             mod = importlib.import_module(mod_key)
             mock_client = MagicMock()
-            with pytest.raises(MissingDependencyError, match="pyrag\\[firestore\\]"):
+            with pytest.raises(MissingDependencyError, match="ezrag\\[firestore\\]"):
                 mod.FirestoreVectorStore(client=mock_client)
     finally:
         if original is not None:
@@ -94,7 +94,7 @@ def test_firestore_store_raises_missing_dependency_error_on_instantiation_when_g
 
 def test_firestore_store_missing_dependency_error_is_import_error() -> None:
     """MissingDependencyError raised by FirestoreVectorStore must also be an ImportError."""
-    mod_key = "pyrag.adapters.stores.firestore"
+    mod_key = "ezrag.adapters.stores.firestore"
     original = sys.modules.pop(mod_key, None)
     google_mask = {
         "google.cloud.firestore": None,
@@ -228,7 +228,7 @@ async def test_firestore_search_multiple_results_scores() -> None:
 @pytest.mark.asyncio
 async def test_firestore_search_propagates_index_error() -> None:
     """FailedPrecondition errors from Firestore must propagate wrapped in VectorStoreError, preserving original message."""
-    from pyrag.core.errors import VectorStoreError
+    from ezrag.core.errors import VectorStoreError
 
     store, mock_collection, mock_query = _make_search_mocks(docs=[], raise_on_find_nearest=True)
     with pytest.raises(VectorStoreError) as exc_info:

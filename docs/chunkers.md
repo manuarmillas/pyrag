@@ -5,7 +5,7 @@ Chunkers split `Document` objects into `Chunk` objects before embedding.
 ## Public imports
 
 ```python
-from pyrag.chunkers import (
+from ezrag.chunkers import (
     PassthroughChunker,
     RecursiveChunker,
     MarkdownChunker,
@@ -25,8 +25,8 @@ from pyrag.chunkers import (
 ## Usage
 
 ```python
-from pyrag import rag
-from pyrag.chunkers import RecursiveChunker
+from ezrag import rag
+from ezrag.chunkers import RecursiveChunker
 
 sdk = rag(
     chunker=RecursiveChunker(max_chunk_size=1000, chunk_overlap=200),

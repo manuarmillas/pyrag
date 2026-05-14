@@ -37,12 +37,12 @@ REQUIRED_EXAMPLES = [
 
 # Public namespaces that examples are allowed to import from
 ALLOWED_IMPORT_PREFIXES = (
-    "from pyrag import",
-    "from pyrag.embeddings import",
-    "from pyrag.stores import",
-    "from pyrag.generators import",
-    "from pyrag.chunkers import",
-    "import pyrag",
+    "from ezrag import",
+    "from ezrag.embeddings import",
+    "from ezrag.stores import",
+    "from ezrag.generators import",
+    "from ezrag.chunkers import",
+    "import ezrag",
     "import asyncio",
     "import os",
     "import asyncpg",

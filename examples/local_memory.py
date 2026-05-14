@@ -7,7 +7,7 @@ import asyncio
 
 from dotenv import load_dotenv
 
-from pyrag import Document, rag
+from ezrag import Document, rag
 
 load_dotenv()
 

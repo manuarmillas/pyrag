@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from pyrag.core.errors import MissingDependencyError
-from pyrag.core.models import SearchResult
+from ezrag.core.errors import MissingDependencyError
+from ezrag.core.models import SearchResult
 
 
 def test_cohere_reranker_raises_missing_dependency_when_cohere_not_installed() -> None:
@@ -15,7 +15,7 @@ def test_cohere_reranker_raises_missing_dependency_when_cohere_not_installed() -
     with patch.dict(sys.modules, {"cohere": None}):
         from importlib import reload
 
-        import pyrag.adapters.reranking.cohere as _mod
+        import ezrag.adapters.reranking.cohere as _mod
 
         reload(_mod)
         with pytest.raises(MissingDependencyError, match="cohere"):
@@ -25,7 +25,7 @@ def test_cohere_reranker_raises_missing_dependency_when_cohere_not_installed() -
 def test_cohere_reranker_uses_injected_client_without_import() -> None:
     """Constructor with injected client stores the default model string."""
     mock_client = MagicMock()
-    from pyrag.adapters.reranking.cohere import CohereReranker
+    from ezrag.adapters.reranking.cohere import CohereReranker
 
     reranker = CohereReranker(client=mock_client)
     assert reranker._model == "rerank-v3.5"
@@ -34,7 +34,7 @@ def test_cohere_reranker_uses_injected_client_without_import() -> None:
 @pytest.mark.asyncio
 async def test_cohere_reranker_maps_index_and_relevance_score() -> None:
     """rerank maps Cohere v2 response indices to scores and returns sorted copies."""
-    from pyrag.adapters.reranking.cohere import CohereReranker
+    from ezrag.adapters.reranking.cohere import CohereReranker
 
     mock_client = MagicMock()
     mock_result_0 = MagicMock(index=0, relevance_score=0.9)

@@ -1,7 +1,7 @@
 """openai_memory.py — OpenAI embedder + in-memory store.
 
 Prerequisites:
-  pip install "pyrag[openai]"
+  pip install "ezrag[openai]"
   Set OPENAI_API_KEY in .env or environment.
 
 Run: python examples/openai_memory.py
@@ -11,10 +11,10 @@ import os
 
 from dotenv import load_dotenv
 
-from pyrag import Document, rag
-from pyrag.embeddings import OpenAIEmbedder
-from pyrag.generators import OpenAIGenerator
-from pyrag.stores import InMemoryVectorStore
+from ezrag import Document, rag
+from ezrag.embeddings import OpenAIEmbedder
+from ezrag.generators import OpenAIGenerator
+from ezrag.stores import InMemoryVectorStore
 
 load_dotenv()
 

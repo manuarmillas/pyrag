@@ -31,8 +31,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from pyrag.adapters.embeddings.fake import FakeEmbedder
-from pyrag.core.models import GenerateResult, SearchResult
+from ezrag.adapters.embeddings.fake import FakeEmbedder
+from ezrag.core.models import GenerateResult, SearchResult
 
 
 # ---------------------------------------------------------------------------
@@ -149,9 +149,9 @@ class TestOpenAIMemoryExample:
 
         with (
             patch.dict("os.environ", {"OPENAI_API_KEY": "test-key-stub"}),
-            patch("pyrag.adapters.embeddings.openai.OpenAIEmbedder", new=lambda **kw: FakeEmbedder()),
+            patch("ezrag.adapters.embeddings.openai.OpenAIEmbedder", new=lambda **kw: FakeEmbedder()),
             patch(
-                "pyrag.adapters.generation.openai.OpenAIGenerator",
+                "ezrag.adapters.generation.openai.OpenAIGenerator",
                 new=lambda **kw: _StubGenerator(),
             ),
             patch("builtins.print", side_effect=lambda *a, **k: captured.append(" ".join(str(x) for x in a))),
@@ -202,9 +202,9 @@ class TestOllamaMemoryExample:
         captured: list[str] = []
 
         with (
-            patch("pyrag.adapters.embeddings.ollama.OllamaEmbedder", new=lambda **kw: FakeEmbedder()),
+            patch("ezrag.adapters.embeddings.ollama.OllamaEmbedder", new=lambda **kw: FakeEmbedder()),
             patch(
-                "pyrag.adapters.generation.ollama.OllamaGenerator",
+                "ezrag.adapters.generation.ollama.OllamaGenerator",
                 new=lambda **kw: _StubGenerator(),
             ),
             patch("builtins.print", side_effect=lambda *a, **k: captured.append(" ".join(str(x) for x in a))),
@@ -309,15 +309,15 @@ class TestOpenAIFirestoreExample:
     async def test_main_runs_with_stubbed_firestore_and_openai(self) -> None:
         """Run openai_firestore.main() with stubbed GCP + OpenAI adapters.
 
-        The example imports FirestoreVectorStore from ``pyrag.stores`` (the
+        The example imports FirestoreVectorStore from ``ezrag.stores`` (the
         public lazy namespace).  We inject the stub directly into that module
         namespace so the example gets our _StubFirestoreStore when it does
-        ``from pyrag.stores import FirestoreVectorStore``.
+        ``from ezrag.stores import FirestoreVectorStore``.
 
         We also stub ``google.cloud.firestore.AsyncClient`` so the import at
         the top of the example doesn't fail.
         """
-        import pyrag.stores as _stores_mod  # noqa: PLC0415
+        import ezrag.stores as _stores_mod  # noqa: PLC0415
 
         # Build minimal google stubs to satisfy "from google.cloud.firestore import AsyncClient"
         fake_google = types.ModuleType("google")
@@ -354,9 +354,9 @@ class TestOpenAIFirestoreExample:
 
             with (
                 patch.dict("os.environ", {"OPENAI_API_KEY": "test-key-stub", "GCP_PROJECT": "test-project"}),
-                patch("pyrag.adapters.embeddings.openai.OpenAIEmbedder", new=lambda **kw: FakeEmbedder()),
+                patch("ezrag.adapters.embeddings.openai.OpenAIEmbedder", new=lambda **kw: FakeEmbedder()),
                 patch(
-                    "pyrag.adapters.generation.openai.OpenAIGenerator",
+                    "ezrag.adapters.generation.openai.OpenAIGenerator",
                     new=lambda **kw: _StubGenerator(),
                 ),
                 patch("builtins.print", side_effect=lambda *a, **k: captured.append(" ".join(str(x) for x in a))),
@@ -551,11 +551,11 @@ class TestOpenAIPgVectorExample:
     async def test_main_runs_with_stubbed_asyncpg_and_openai(self) -> None:
         """Run openai_pgvector.main() with fake asyncpg pool and stub adapters.
 
-        Strategy: inject _StubPgVectorStore into pyrag.stores namespace (same
+        Strategy: inject _StubPgVectorStore into ezrag.stores namespace (same
         pattern as Firestore test), stub asyncpg.create_pool, and patch OpenAI
         adapters. Assert printed query results and generated answer.
         """
-        import pyrag.stores as _stores_mod
+        import ezrag.stores as _stores_mod
 
         # Build a minimal asyncpg stub so "import asyncpg" and create_pool succeed
         fake_asyncpg = types.ModuleType("asyncpg")
@@ -566,7 +566,7 @@ class TestOpenAIPgVectorExample:
         prev_asyncpg = sys.modules.get("asyncpg")
         sys.modules["asyncpg"] = fake_asyncpg
 
-        # Inject _StubPgVectorStore into pyrag.stores so example gets our stub
+        # Inject _StubPgVectorStore into ezrag.stores so example gets our stub
         prev_pgvstore = _stores_mod.__dict__.get("PgVectorStore")
         _stores_mod.__dict__["PgVectorStore"] = _StubPgVectorStore  # type: ignore[attr-defined]
 
@@ -585,9 +585,9 @@ class TestOpenAIPgVectorExample:
                     "os.environ",
                     {"OPENAI_API_KEY": "test-key-stub", "DATABASE_URL": "postgresql://fake/db"},
                 ),
-                patch("pyrag.adapters.embeddings.openai.OpenAIEmbedder", new=lambda **kw: FakeEmbedder()),
+                patch("ezrag.adapters.embeddings.openai.OpenAIEmbedder", new=lambda **kw: FakeEmbedder()),
                 patch(
-                    "pyrag.adapters.generation.openai.OpenAIGenerator",
+                    "ezrag.adapters.generation.openai.OpenAIGenerator",
                     new=lambda **kw: _StubGenerator(),
                 ),
                 patch("builtins.print", side_effect=lambda *a, **k: captured.append(" ".join(str(x) for x in a))),

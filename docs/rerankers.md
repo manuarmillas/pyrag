@@ -2,7 +2,7 @@
 
 ## Overview
 
-PyRAG provides three built-in reranker adapters that implement the `RerankerPort` protocol. Each adapter replaces the original retrieval scores with a normalized relevance score in the `[0, 1]` range and returns results sorted in descending order.
+EzRAG provides three built-in reranker adapters that implement the `RerankerPort` protocol. Each adapter replaces the original retrieval scores with a normalized relevance score in the `[0, 1]` range and returns results sorted in descending order.
 
 ## Adapters
 
@@ -11,7 +11,7 @@ PyRAG provides three built-in reranker adapters that implement the `RerankerPort
 Zero-dependency keyword-overlap reranker. It tokenizes the query and each document, then computes a Jaccard-like overlap score.
 
 ```python
-from pyrag.rerankers import LocalReranker
+from ezrag.rerankers import LocalReranker
 
 reranker = LocalReranker()
 reranked = await reranker.rerank("machine learning", results)
@@ -26,7 +26,7 @@ reranked = await reranker.rerank("machine learning", results)
 Uses the Cohere v5+ SDK (`cohere.AsyncClientV2`) to rerank results via the hosted API.
 
 ```python
-from pyrag.rerankers import CohereReranker
+from ezrag.rerankers import CohereReranker
 
 reranker = CohereReranker(api_key="YOUR_API_KEY")
 reranked = await reranker.rerank("machine learning", results)
@@ -35,7 +35,7 @@ reranked = await reranker.rerank("machine learning", results)
 Install the extra dependency first:
 
 ```bash
-pip install "pyrag[cohere]"
+pip install "ezrag[cohere]"
 ```
 
 - **Latency**: network round-trip to Cohere API
@@ -53,8 +53,8 @@ reranker = CohereReranker(client=my_cohere_client)
 Pointwise LLM scoring reranker. It sends one prompt per result to an injected `GeneratorPort` and parses the first numeric token as the relevance score.
 
 ```python
-from pyrag.rerankers import LLMReranker
-from pyrag.generators import OllamaGenerator
+from ezrag.rerankers import LLMReranker
+from ezrag.generators import OllamaGenerator
 
 generator = OllamaGenerator(model="llama3")
 reranker = LLMReranker(generator=generator)
@@ -78,6 +78,6 @@ All adapters:
 
 | Extra | Install command | Required by |
 |-------|----------------|-------------|
-| `cohere` | `pip install "pyrag[cohere]"` | `CohereReranker` |
+| `cohere` | `pip install "ezrag[cohere]"` | `CohereReranker` |
 
 No extras are required for `LocalReranker` or `LLMReranker`.

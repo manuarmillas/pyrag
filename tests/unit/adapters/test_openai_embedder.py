@@ -15,12 +15,12 @@ import pytest
 
 def test_openai_embedder_raises_missing_dependency_when_openai_not_installed() -> None:
     """When openai package is absent, MissingDependencyError is raised on init."""
-    from pyrag.core.errors import MissingDependencyError
+    from ezrag.core.errors import MissingDependencyError
 
     with patch.dict(sys.modules, {"openai": None}):
         from importlib import reload
 
-        import pyrag.adapters.embeddings.openai as _mod
+        import ezrag.adapters.embeddings.openai as _mod
 
         reload(_mod)
         with pytest.raises(MissingDependencyError, match="openai"):
@@ -30,7 +30,7 @@ def test_openai_embedder_raises_missing_dependency_when_openai_not_installed() -
 def test_openai_embedder_uses_injected_client_without_import() -> None:
     """Constructor with injected client stores the default model string."""
     mock_client = MagicMock()
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
     embedder = OpenAIEmbedder(client=mock_client)
     assert embedder._model == "text-embedding-3-small"
@@ -49,7 +49,7 @@ async def test_embed_query_returns_list_of_floats() -> None:
     embedding_response.data = [MagicMock(embedding=[0.1, 0.2, 0.3])]
     mock_client.embeddings.create = AsyncMock(return_value=embedding_response)
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
     embedder = OpenAIEmbedder(client=mock_client)
     result = await embedder.embed_query("hello")
@@ -66,7 +66,7 @@ async def test_embed_query_passes_correct_model_and_text() -> None:
     embedding_response.data = [MagicMock(embedding=[0.5])]
     mock_client.embeddings.create = AsyncMock(return_value=embedding_response)
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
     embedder = OpenAIEmbedder(model="text-embedding-3-small", client=mock_client)
     await embedder.embed_query("test input")
@@ -87,7 +87,7 @@ async def test_embed_documents_returns_one_vector_per_text() -> None:
     ]
     mock_client.embeddings.create = AsyncMock(return_value=embedding_response)
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
     embedder = OpenAIEmbedder(client=mock_client)
     result = await embedder.embed_documents(["doc one", "doc two"])
@@ -114,7 +114,7 @@ async def test_embed_documents_splits_5000_into_2048_2048_904() -> None:
     mock_client = MagicMock()
     mock_client.embeddings.create = spy_create
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
     embedder = OpenAIEmbedder(client=mock_client)  # default batch_size=2048
     result = await embedder.embed_documents(["x"] * 5000)
@@ -140,7 +140,7 @@ async def test_embed_documents_splits_5000_into_2048_2048_904() -> None:
     mock_client = MagicMock()
     mock_client.embeddings.create = fake_create
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
     embedder = OpenAIEmbedder(client=mock_client, batch_size=batch_size)
     result = await embedder.embed_documents(texts)
@@ -165,7 +165,7 @@ async def test_embed_documents_preserves_order_across_batches() -> None:
     mock_client = MagicMock()
     mock_client.embeddings.create = fake_create
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
     embedder = OpenAIEmbedder(client=mock_client, batch_size=batch_size)
     result = await embedder.embed_documents(texts)
@@ -181,7 +181,7 @@ async def test_embed_documents_passes_dimensions_when_set() -> None:
     embedding_response.data = [MagicMock(embedding=[0.1])]
     mock_client.embeddings.create = AsyncMock(return_value=embedding_response)
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
     embedder = OpenAIEmbedder(client=mock_client, dimensions=512)
     await embedder.embed_documents(["test"])
@@ -198,7 +198,7 @@ async def test_embed_documents_omits_dimensions_when_none() -> None:
     embedding_response.data = [MagicMock(embedding=[0.1])]
     mock_client.embeddings.create = AsyncMock(return_value=embedding_response)
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
 
     embedder = OpenAIEmbedder(client=mock_client, dimensions=None)
     await embedder.embed_documents(["test"])
@@ -213,8 +213,8 @@ async def test_embed_query_wraps_sdk_exception_in_embedding_error() -> None:
     mock_client = MagicMock()
     mock_client.embeddings.create = AsyncMock(side_effect=RuntimeError("SDK boom"))
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
-    from pyrag.core.errors import EmbeddingError
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.core.errors import EmbeddingError
 
     embedder = OpenAIEmbedder(client=mock_client)
     with pytest.raises(EmbeddingError, match="SDK boom"):
@@ -227,8 +227,8 @@ async def test_embed_documents_wraps_sdk_exception_in_embedding_error() -> None:
     mock_client = MagicMock()
     mock_client.embeddings.create = AsyncMock(side_effect=RuntimeError("API fail"))
 
-    from pyrag.adapters.embeddings.openai import OpenAIEmbedder
-    from pyrag.core.errors import EmbeddingError
+    from ezrag.adapters.embeddings.openai import OpenAIEmbedder
+    from ezrag.core.errors import EmbeddingError
 
     embedder = OpenAIEmbedder(client=mock_client)
     with pytest.raises(EmbeddingError, match="API fail"):

@@ -15,8 +15,8 @@ import httpx
 
 
 def test_ollama_generator_module_imports_cleanly_without_httpx() -> None:
-    """pyrag.adapters.generation.ollama must import without raising when httpx is masked."""
-    mod_key = "pyrag.adapters.generation.ollama"
+    """ezrag.adapters.generation.ollama must import without raising when httpx is masked."""
+    mod_key = "ezrag.adapters.generation.ollama"
     original = sys.modules.pop(mod_key, None)
     try:
         with pytest.MonkeyPatch().context() as mp:
@@ -31,16 +31,16 @@ def test_ollama_generator_module_imports_cleanly_without_httpx() -> None:
 
 
 def test_ollama_generator_raises_missing_dependency_error_when_httpx_absent() -> None:
-    """OllamaGenerator() must raise MissingDependencyError with pyrag[ollama] hint when httpx absent."""
-    from pyrag.core.errors import MissingDependencyError
+    """OllamaGenerator() must raise MissingDependencyError with ezrag[ollama] hint when httpx absent."""
+    from ezrag.core.errors import MissingDependencyError
 
-    mod_key = "pyrag.adapters.generation.ollama"
+    mod_key = "ezrag.adapters.generation.ollama"
     original = sys.modules.pop(mod_key, None)
     try:
         with pytest.MonkeyPatch().context() as mp:
             mp.setitem(sys.modules, "httpx", None)
             mod = importlib.import_module(mod_key)
-            with pytest.raises(MissingDependencyError, match="pyrag\\[ollama\\]"):
+            with pytest.raises(MissingDependencyError, match="ezrag\\[ollama\\]"):
                 mod.OllamaGenerator()
     finally:
         if original is not None:
@@ -51,7 +51,7 @@ def test_ollama_generator_raises_missing_dependency_error_when_httpx_absent() ->
 
 def test_ollama_generator_missing_dependency_error_is_import_error() -> None:
     """MissingDependencyError raised by OllamaGenerator must also be an ImportError."""
-    mod_key = "pyrag.adapters.generation.ollama"
+    mod_key = "ezrag.adapters.generation.ollama"
     original = sys.modules.pop(mod_key, None)
     try:
         with pytest.MonkeyPatch().context() as mp:
@@ -73,7 +73,7 @@ def test_ollama_generator_missing_dependency_error_is_import_error() -> None:
 
 def test_ollama_generator_default_base_url() -> None:
     """OllamaGenerator defaults to http://localhost:11434."""
-    from pyrag.adapters.generation.ollama import OllamaGenerator
+    from ezrag.adapters.generation.ollama import OllamaGenerator
 
     gen = OllamaGenerator(client=httpx.AsyncClient())
     assert gen._base_url == "http://localhost:11434"
@@ -82,15 +82,15 @@ def test_ollama_generator_default_base_url() -> None:
 def test_ollama_generator_injected_client_is_used() -> None:
     """OllamaGenerator stores the injected client."""
     custom_client = httpx.AsyncClient()
-    from pyrag.adapters.generation.ollama import OllamaGenerator
+    from ezrag.adapters.generation.ollama import OllamaGenerator
 
     gen = OllamaGenerator(client=custom_client)
     assert gen._client is custom_client
 
 
 def test_ollama_generator_exported_from_adapters_generation() -> None:
-    """OllamaGenerator is importable from pyrag.adapters.generation and is a class."""
-    from pyrag.adapters.generation import OllamaGenerator
+    """OllamaGenerator is importable from ezrag.adapters.generation and is a class."""
+    from ezrag.adapters.generation import OllamaGenerator
     import inspect
 
     assert inspect.isclass(OllamaGenerator)
@@ -112,7 +112,7 @@ async def test_generate_posts_to_api_generate_and_returns_string() -> None:
         respx.post("http://localhost:11434/api/generate").mock(
             return_value=Response(200, json={"response": "The answer is 42."})
         )
-        from pyrag.adapters.generation.ollama import OllamaGenerator
+        from ezrag.adapters.generation.ollama import OllamaGenerator
 
         gen = OllamaGenerator()
         result = await gen.generate("What is the answer?", ["Context: 42 is the answer."])
@@ -135,7 +135,7 @@ async def test_generate_payload_includes_stream_false() -> None:
 
     with respx.mock:
         respx.post("http://localhost:11434/api/generate").mock(side_effect=capture)
-        from pyrag.adapters.generation.ollama import OllamaGenerator
+        from ezrag.adapters.generation.ollama import OllamaGenerator
 
         gen = OllamaGenerator()
         await gen.generate("q", ["ctx"])
@@ -158,7 +158,7 @@ async def test_generate_formats_context_and_question_in_prompt() -> None:
 
     with respx.mock:
         respx.post("http://localhost:11434/api/generate").mock(side_effect=capture)
-        from pyrag.adapters.generation.ollama import OllamaGenerator
+        from ezrag.adapters.generation.ollama import OllamaGenerator
 
         gen = OllamaGenerator(system_prompt="")
         await gen.generate("What?", ["Passage A", "Passage B"])
@@ -183,7 +183,7 @@ async def test_generate_prepends_system_prompt_when_set() -> None:
 
     with respx.mock:
         respx.post("http://localhost:11434/api/generate").mock(side_effect=capture)
-        from pyrag.adapters.generation.ollama import OllamaGenerator
+        from ezrag.adapters.generation.ollama import OllamaGenerator
 
         gen = OllamaGenerator(system_prompt="You are a helpful RAG assistant.")
         await gen.generate("Q?", ["ctx"])
@@ -207,7 +207,7 @@ async def test_generate_forwards_temperature_in_options() -> None:
 
     with respx.mock:
         respx.post("http://localhost:11434/api/generate").mock(side_effect=capture)
-        from pyrag.adapters.generation.ollama import OllamaGenerator
+        from ezrag.adapters.generation.ollama import OllamaGenerator
 
         gen = OllamaGenerator(temperature=0.7)
         await gen.generate("Q?", ["ctx"])
@@ -224,13 +224,13 @@ async def test_generate_forwards_temperature_in_options() -> None:
 async def test_generate_translates_request_error_to_pipeline_error() -> None:
     """httpx.RequestError is translated to PipelineError."""
     import respx
-    from pyrag.core.errors import PipelineError
+    from ezrag.core.errors import PipelineError
 
     with respx.mock:
         respx.post("http://localhost:11434/api/generate").mock(
             side_effect=httpx.ConnectError("connection refused")
         )
-        from pyrag.adapters.generation.ollama import OllamaGenerator
+        from ezrag.adapters.generation.ollama import OllamaGenerator
 
         gen = OllamaGenerator()
         with pytest.raises(PipelineError):
@@ -242,13 +242,13 @@ async def test_generate_translates_http_status_error_to_pipeline_error() -> None
     """Non-2xx HTTP response is translated to PipelineError."""
     import respx
     from httpx import Response
-    from pyrag.core.errors import PipelineError
+    from ezrag.core.errors import PipelineError
 
     with respx.mock:
         respx.post("http://localhost:11434/api/generate").mock(
             return_value=Response(500, text="Internal Server Error")
         )
-        from pyrag.adapters.generation.ollama import OllamaGenerator
+        from ezrag.adapters.generation.ollama import OllamaGenerator
 
         gen = OllamaGenerator()
         with pytest.raises(PipelineError):
@@ -260,13 +260,13 @@ async def test_generate_translates_missing_response_key_to_pipeline_error() -> N
     """Missing 'response' key in payload is translated to PipelineError."""
     import respx
     from httpx import Response
-    from pyrag.core.errors import PipelineError
+    from ezrag.core.errors import PipelineError
 
     with respx.mock:
         respx.post("http://localhost:11434/api/generate").mock(
             return_value=Response(200, json={"wrong_key": "no response here"})
         )
-        from pyrag.adapters.generation.ollama import OllamaGenerator
+        from ezrag.adapters.generation.ollama import OllamaGenerator
 
         gen = OllamaGenerator()
         with pytest.raises(PipelineError, match="invalid Ollama response"):

@@ -3,14 +3,14 @@
 ## Install
 
 ```bash
-pip install pyrag
+pip install ezrag
 ```
 
 ## First RAG flow (local, no external services)
 
 ```python
 import asyncio
-from pyrag import rag, Document
+from ezrag import rag, Document
 
 async def main() -> None:
     sdk = rag()  # defaults: LocalEmbedder + InMemoryVectorStore
@@ -30,11 +30,11 @@ asyncio.run(main())
 `rag()` is a factory that returns a `RAGClient`. All parameters are optional:
 
 ```python
-from pyrag import rag
-from pyrag.embeddings import OpenAIEmbedder
-from pyrag.stores import InMemoryVectorStore
-from pyrag.generators import OpenAIGenerator
-from pyrag.chunkers import RecursiveChunker
+from ezrag import rag
+from ezrag.embeddings import OpenAIEmbedder
+from ezrag.stores import InMemoryVectorStore
+from ezrag.generators import OpenAIGenerator
+from ezrag.chunkers import RecursiveChunker
 
 sdk = rag(
     embedder=OpenAIEmbedder(api_key="..."),

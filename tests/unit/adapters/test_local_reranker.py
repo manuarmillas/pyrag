@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import pytest
 
-from pyrag.core.models import SearchResult
+from ezrag.core.models import SearchResult
 
 
 @pytest.mark.asyncio
 async def test_local_reranker_scores_and_sorts_descending() -> None:
     """Keyword overlap produces scores in [0,1] and results are sorted descending."""
-    from pyrag.adapters.reranking.local import LocalReranker
+    from ezrag.adapters.reranking.local import LocalReranker
 
     reranker = LocalReranker()
     query = "machine learning"
@@ -34,7 +34,7 @@ async def test_local_reranker_scores_and_sorts_descending() -> None:
 @pytest.mark.asyncio
 async def test_local_reranker_empty_query_returns_zero_scores() -> None:
     """Empty query yields a score of 0.0 for every result."""
-    from pyrag.adapters.reranking.local import LocalReranker
+    from ezrag.adapters.reranking.local import LocalReranker
 
     reranker = LocalReranker()
     query = ""
@@ -50,7 +50,7 @@ async def test_local_reranker_empty_query_returns_zero_scores() -> None:
 @pytest.mark.asyncio
 async def test_local_reranker_empty_doc_returns_zero_score() -> None:
     """Empty document content yields a score of 0.0."""
-    from pyrag.adapters.reranking.local import LocalReranker
+    from ezrag.adapters.reranking.local import LocalReranker
 
     reranker = LocalReranker()
     query = "test query"
@@ -66,7 +66,7 @@ async def test_local_reranker_empty_doc_returns_zero_score() -> None:
 @pytest.mark.asyncio
 async def test_local_reranker_identical_query_and_doc_scores_one() -> None:
     """Identical query and document terms yield a perfect score of 1.0."""
-    from pyrag.adapters.reranking.local import LocalReranker
+    from ezrag.adapters.reranking.local import LocalReranker
 
     reranker = LocalReranker()
     query = "exact match"

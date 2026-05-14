@@ -1,7 +1,7 @@
 """openai_pgvector.py — OpenAI embedder + PostgreSQL pgvector store.
 
 Prerequisites:
-  pip install "pyrag[openai]" "pyrag[pgvector]"
+  pip install "ezrag[openai]" "ezrag[pgvector]"
 
   Environment variables (set in .env or shell):
     DATABASE_URL  — asyncpg DSN, e.g. postgresql://user:pass@localhost/mydb
@@ -35,10 +35,10 @@ import os
 import asyncpg  # type: ignore[import]
 from dotenv import load_dotenv
 
-from pyrag import Document, rag
-from pyrag.embeddings import OpenAIEmbedder
-from pyrag.generators import OpenAIGenerator
-from pyrag.stores import PgVectorStore
+from ezrag import Document, rag
+from ezrag.embeddings import OpenAIEmbedder
+from ezrag.generators import OpenAIGenerator
+from ezrag.stores import PgVectorStore
 
 load_dotenv()
 

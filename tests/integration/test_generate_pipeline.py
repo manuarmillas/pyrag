@@ -5,8 +5,8 @@ import pytest
 @pytest.mark.asyncio
 async def test_generate_happy_path() -> None:
     """Successful generation returns GenerateResult with query, answer, sources, namespace."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document, GenerateResult  # type: ignore[attr-defined]
+    from ezrag import RAGClient
+    from ezrag.core.models import Document, GenerateResult  # type: ignore[attr-defined]
 
     class StubGenerator:
         async def generate(self, query: str, context: list[str]) -> str:
@@ -26,8 +26,8 @@ async def test_generate_happy_path() -> None:
 @pytest.mark.asyncio
 async def test_generate_namespace_propagation() -> None:
     """Namespace is passed to retrieval and returned in GenerateResult."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     class StubGenerator:
         async def generate(self, query: str, context: list[str]) -> str:
@@ -43,8 +43,8 @@ async def test_generate_namespace_propagation() -> None:
 @pytest.mark.asyncio
 async def test_generate_fail_fast_without_generator() -> None:
     """GeneratePipeline raises PipelineError before retrieval when no generator configured."""
-    from pyrag import RAGClient
-    from pyrag.core.errors import PipelineError
+    from ezrag import RAGClient
+    from ezrag.core.errors import PipelineError
 
     client = RAGClient()  # no generator
     with pytest.raises(PipelineError, match="generator"):
@@ -54,7 +54,7 @@ async def test_generate_fail_fast_without_generator() -> None:
 @pytest.mark.asyncio
 async def test_generate_empty_context_still_calls_generator() -> None:
     """Generator is called with empty context when no chunks match the query."""
-    from pyrag import RAGClient
+    from ezrag import RAGClient
 
     calls: list[tuple[str, list[str]]] = []
 
@@ -77,7 +77,7 @@ async def test_generate_empty_context_still_calls_generator() -> None:
 @pytest.mark.asyncio
 async def test_generate_wraps_generator_exception_in_generation_error() -> None:
     """GenerationError is raised when the generator adapter throws."""
-    from pyrag import RAGClient, GenerationError  # type: ignore[attr-defined]
+    from ezrag import RAGClient, GenerationError  # type: ignore[attr-defined]
 
     class FailingGenerator:
         async def generate(self, query: str, context: list[str]) -> str:
@@ -92,8 +92,8 @@ async def test_generate_wraps_generator_exception_in_generation_error() -> None:
 @pytest.mark.asyncio
 async def test_generate_emits_lifecycle_events() -> None:
     """generate.started and generate.completed events are emitted in order."""
-    from pyrag import RAGClient
-    from pyrag.core.models import Document
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
 
     emitted: list[tuple[str, object]] = []
 
