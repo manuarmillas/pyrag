@@ -1,6 +1,6 @@
 [project]
 name = "ezrag"
-version = "0.1.0b1"
+version = "0.2.0b1"
 description = "Async-first RAG SDK. The fastest way to build RAG applications with Python."
 readme = "README.md"
 requires-python = ">=3.12"
