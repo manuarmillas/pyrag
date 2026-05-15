@@ -98,8 +98,8 @@ async def test_generate_emits_lifecycle_events() -> None:
     emitted: list[tuple[str, object]] = []
 
     class CapturingEventSink:
-        async def emit(self, event: str, payload: object) -> None:
-            emitted.append((event, payload))
+        async def emit(self, event) -> None:  # type: ignore[override]
+            emitted.append((event.name, event.payload))
 
     class StubGenerator:
         async def generate(self, query: str, context: list[str]) -> str:
@@ -118,3 +118,87 @@ async def test_generate_emits_lifecycle_events() -> None:
     started_idx = event_names.index("generate.started")
     completed_idx = event_names.index("generate.completed")
     assert started_idx < completed_idx
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Task 3.3 RED: structured generate events — RagEvent, correlation, privacy, failure
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_generate_events_are_rag_events_with_correlation_id() -> None:
+    """All generate events must be RagEvent instances sharing one correlation_id."""
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    class StubGenerator:
+        async def generate(self, query: str, context: list[str]) -> str:
+            return "answer"
+
+    client = RAGClient(generator=StubGenerator(), event_sink=RecordingSink())  # type: ignore[arg-type]
+    await client.ingest([Document(content="Generate event test.", id="ge-1")])
+    await client.generate("event test")  # type: ignore[attr-defined]
+
+    assert all(isinstance(e, RagEvent) for e in events)
+    gen_events = [e for e in events if e.pipeline == "generate"]
+    assert len({e.correlation_id for e in gen_events}) == 1
+
+
+@pytest.mark.asyncio
+async def test_generate_event_payload_has_text_length_not_raw_text() -> None:
+    """Generate started event payload must have text_length and NOT raw query text."""
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    class StubGenerator:
+        async def generate(self, query: str, context: list[str]) -> str:
+            return "answer"
+
+    client = RAGClient(generator=StubGenerator(), event_sink=RecordingSink())  # type: ignore[arg-type]
+    await client.ingest([Document(content="Privacy generate test.", id="pg-1")])
+    raw_query = "my private generate query"
+    await client.generate(raw_query)  # type: ignore[attr-defined]
+
+    started = [e for e in events if e.name == "generate.started"]
+    assert len(started) == 1
+    assert "text_length" in started[0].payload
+    assert raw_query not in started[0].payload.values()
+
+
+@pytest.mark.asyncio
+async def test_generate_emits_failed_event_before_raising() -> None:
+    """generate.failed must be emitted before exception propagates."""
+    from ezrag import RAGClient, GenerationError  # type: ignore[attr-defined]
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    class FailingGenerator:
+        async def generate(self, query: str, context: list[str]) -> str:
+            raise RuntimeError("boom")
+
+    client = RAGClient(generator=FailingGenerator(), event_sink=RecordingSink())  # type: ignore[arg-type]
+    with pytest.raises(GenerationError):
+        await client.generate("fail query")  # type: ignore[attr-defined]
+
+    failed = [e for e in events if e.name == "generate.failed"]
+    assert len(failed) == 1
+    assert failed[0].error is not None

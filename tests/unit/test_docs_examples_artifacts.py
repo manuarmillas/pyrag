@@ -25,6 +25,7 @@ REQUIRED_DOCS = [
     "docs/operations.md",
     "docs/adapters.md",
     "docs/limitations.md",
+    "docs/observability.md",
 ]
 
 REQUIRED_EXAMPLES = [
@@ -33,6 +34,10 @@ REQUIRED_EXAMPLES = [
     "examples/ollama_memory.py",
     "examples/openai_firestore.py",
     "examples/openai_pgvector.py",
+    "examples/fastapi_postgres_sink.py",
+    "examples/fastapi_firestore_sink.py",
+    "examples/firestore_trigger_ingest.py",
+    "examples/firestore_trigger_ingest_with_events.py",
 ]
 
 # Public namespaces that examples are allowed to import from
@@ -48,6 +53,20 @@ ALLOWED_IMPORT_PREFIXES = (
     "import asyncpg",
     "from dotenv",
     "from google",  # firestore example needs google.cloud.firestore
+    "from fastapi import",
+    "from fastapi",
+    "import fastapi",
+    "from contextlib import",
+    "from typing import",
+    "import uvicorn",
+    "import json",
+    "import inspect",
+    "import asyncio",
+    "import functions_framework",
+    "from cloudevents.http import",
+    "from google.events.cloud.firestore import",
+    "from google.protobuf.json_format import",
+    "from uuid import",
 )
 
 
@@ -144,4 +163,47 @@ class TestExampleImportContract:
         # to signal that configuration is environment-based
         assert "load_dotenv" in content, (
             f"{rel_path} must call load_dotenv() for environment-based config"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Task 1.2 — Observability doc content + pyproject.toml boundary
+# ---------------------------------------------------------------------------
+
+
+class TestObservabilityDocContent:
+    """docs/observability.md must explain the EventSink boundary."""
+
+    def test_observability_doc_mentions_eventsink_boundary(self) -> None:
+        path = REPO_ROOT / "docs/observability.md"
+        assert path.exists(), "docs/observability.md must exist"
+        content = path.read_text()
+        assert "EventSink" in content, (
+            "docs/observability.md must explain the EventSink boundary"
+        )
+
+    def test_observability_doc_mentions_integrator_responsibility(self) -> None:
+        """Triangulation: doc must clarify persistence is integrator-owned."""
+        path = REPO_ROOT / "docs/observability.md"
+        assert path.exists(), "docs/observability.md must exist"
+        content = path.read_text()
+        lower = content.lower()
+        assert "integrat" in lower or "persistence" in lower or "your" in lower, (
+            "docs/observability.md must make integrator persistence ownership clear"
+        )
+
+    def test_pyproject_toml_excludes_fastapi_runtime_dep(self) -> None:
+        """pyproject.toml must NOT list fastapi or uvicorn as runtime dependencies."""
+        import tomllib
+        path = REPO_ROOT / "pyproject.toml"
+        data = tomllib.loads(path.read_text())
+        deps: list[str] = data.get("project", {}).get("dependencies", [])
+        lower_deps = [d.lower() for d in deps]
+        fastapi_present = any("fastapi" in d for d in lower_deps)
+        uvicorn_present = any("uvicorn" in d for d in lower_deps)
+        assert not fastapi_present, (
+            "pyproject.toml must NOT include fastapi as a runtime dependency"
+        )
+        assert not uvicorn_present, (
+            "pyproject.toml must NOT include uvicorn as a runtime dependency"
         )

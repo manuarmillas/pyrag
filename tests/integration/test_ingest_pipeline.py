@@ -39,19 +39,21 @@ async def test_ingest_namespace_propagates_to_store() -> None:
 async def test_ingest_emits_lifecycle_events() -> None:
     from ezrag import RAGClient
     from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
 
-    events: list[str] = []
+    events: list[RagEvent] = []
 
     class RecordingSink:
-        async def emit(self, event: str, payload=None) -> None:
+        async def emit(self, event: RagEvent) -> None:
             events.append(event)
 
     client = RAGClient(event_sink=RecordingSink())
     docs = [Document(content="Event tracking doc.", id="d3")]
     await client.ingest(docs)
 
-    assert "ingest.started" in events
-    assert "ingest.completed" in events
+    event_names = [e.name for e in events]
+    assert "ingest.started" in event_names
+    assert "ingest.completed" in event_names
 
 
 @pytest.mark.asyncio
@@ -351,3 +353,87 @@ async def test_ragclient_accepts_chunker_parameter() -> None:
     result = await client.query("word", top_k=20)
     assert len(result.results) > 1
     assert all(r.document_id == "facade-doc" for r in result.results)
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Task 3.1 RED: structured ingest events — correlation, privacy, failure
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_ingest_events_share_one_correlation_id_per_run() -> None:
+    """All events in a single ingest run must share one correlation_id."""
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    client = RAGClient(event_sink=RecordingSink())
+    await client.ingest([Document(content="Correlation test.", id="corr-1")])
+
+    correlation_ids = {e.correlation_id for e in events}
+    assert len(correlation_ids) == 1, f"Expected 1 correlation_id, got: {correlation_ids}"
+
+
+@pytest.mark.asyncio
+async def test_ingest_event_payloads_include_counts() -> None:
+    """Ingest events must include text_length or counts in payload."""
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    client = RAGClient(event_sink=RecordingSink())
+    await client.ingest([Document(content="Payload test doc.", id="pay-1")])
+
+    started_events = [e for e in events if e.name == "ingest.started"]
+    assert len(started_events) == 1
+    assert "count" in started_events[0].payload
+
+
+@pytest.mark.asyncio
+async def test_ingest_emits_failed_event_before_raising() -> None:
+    """On ingest failure, ingest.failed is emitted before the exception propagates."""
+    from ezrag.core.models import Document, Vector, VectorValues
+    from ezrag.core.pipeline.ingest import IngestPipeline
+    from ezrag.core.ports.embeddings import EmbeddingPort
+    from ezrag.core.ports.events import RagEvent
+    from ezrag.core.ports.vector_store import VectorStorePort
+
+    class FakeEmbedder(EmbeddingPort):
+        async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+            return [[0.1] for _ in texts]
+
+        async def embed_query(self, text: str) -> list[float]:
+            return [0.1]
+
+    class FailingStore(VectorStorePort):
+        async def upsert(self, vectors: Sequence[Vector]) -> None:
+            raise RuntimeError("disk full")
+
+        async def search(self, vector: VectorValues, *, top_k: int = 5, namespace: str | None = None, filter=None) -> list:
+            return []
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    pipeline = IngestPipeline(embedder=FakeEmbedder(), store=FailingStore(), event_sink=RecordingSink())
+    with pytest.raises(Exception):
+        await pipeline.run([Document(content="Fail doc.", id="fail-ev")])
+
+    failed_events = [e for e in events if e.name == "ingest.failed"]
+    assert len(failed_events) == 1
+    assert failed_events[0].error is not None

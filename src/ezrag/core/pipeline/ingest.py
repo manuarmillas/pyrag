@@ -8,7 +8,7 @@ from ezrag.core.errors import EmbeddingError, VectorStoreError
 from ezrag.core.models import Chunk, Document, Vector
 from ezrag.core.ports.chunker import ChunkerPort
 from ezrag.core.ports.embeddings import EmbeddingPort
-from ezrag.core.ports.events import EventSink, NoopEventSink
+from ezrag.core.ports.events import EventContext, EventEmitter, EventSink, NoopEventSink
 from ezrag.core.ports.vector_store import VectorStorePort
 from ezrag.core.validation import validate_chunk, validate_document
 
@@ -53,7 +53,11 @@ class IngestPipeline:
         documents: Sequence[Document[Any]],
         namespace: str | None = None,
     ) -> None:
-        await self._events.emit("ingest.started", {"count": len(documents)})
+        correlation_id = str(uuid.uuid4())
+        ctx = EventContext(correlation_id=correlation_id, pipeline="ingest")
+        emitter = EventEmitter(sink=self._events, context=ctx)
+
+        await emitter.emit("ingest.started", payload={"count": len(documents)})
 
         for doc in documents:
             validate_document(doc)
@@ -75,12 +79,17 @@ class IngestPipeline:
                 validate_chunk(chunk)
             all_chunks.extend(chunks)
 
+        await emitter.emit("ingest.chunked", payload={"chunk_count": len(all_chunks)})
+
         # Embed chunk contents
         texts = [chunk.content for chunk in all_chunks]
         try:
             embeddings = await self._embedder.embed_documents(texts)
         except Exception as exc:
+            await emitter.emit("ingest.failed", error=f"Embedding failed: {exc}")
             raise EmbeddingError(f"Embedding failed: {exc}") from exc
+
+        await emitter.emit("ingest.embedding_completed", payload={"chunk_count": len(all_chunks)})
 
         vectors: list[Vector[Any]] = []
         for chunk, values in zip(all_chunks, embeddings):
@@ -98,6 +107,7 @@ class IngestPipeline:
         try:
             await self._store.upsert(vectors)
         except Exception as exc:
+            await emitter.emit("ingest.failed", error=f"Store upsert failed: {exc}")
             raise VectorStoreError(f"Store upsert failed: {exc}") from exc
 
-        await self._events.emit("ingest.completed", {"count": len(vectors)})
+        await emitter.emit("ingest.completed", payload={"count": len(vectors)})

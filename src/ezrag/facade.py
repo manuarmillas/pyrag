@@ -12,7 +12,7 @@ from ezrag.core.pipeline.generate import GeneratePipeline
 from ezrag.core.pipeline.generate_stream import GenerateStreamPipeline
 from ezrag.core.ports.chunker import ChunkerPort
 from ezrag.core.ports.embeddings import EmbeddingPort
-from ezrag.core.ports.events import EventSink, NoopEventSink
+from ezrag.core.ports.events import EventSink, NoopEventSink, SafeEventSink
 from ezrag.core.ports.generator import GeneratorPort
 from ezrag.core.ports.reranker import RerankerPort
 from ezrag.core.ports.vector_store import VectorStorePort
@@ -33,7 +33,8 @@ class RAGClient:
     ) -> None:
         _embedder: EmbeddingPort = embedder or LocalEmbedder()
         _store: VectorStorePort[Any] = store or InMemoryVectorStore()
-        _events: EventSink = event_sink or NoopEventSink()
+        _raw_sink: EventSink = event_sink or NoopEventSink()
+        _events: EventSink = SafeEventSink(_raw_sink)
 
         self._ingest = IngestPipeline(
             embedder=_embedder,

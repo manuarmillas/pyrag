@@ -23,7 +23,7 @@ class FirestoreVectorStore(Mapping[str, Any]):
         except ImportError as exc:
             raise MissingDependencyError(
                 "google-cloud-firestore is required to use FirestoreVectorStore. "
-                "Install it with: pip install 'ezrag[firestore]'"
+                "Install it with: pip install 'ezrag[gcp]' (or 'ezrag[firestore]' for minimal install)"
             ) from exc
 
         self._client = client

@@ -1,12 +1,13 @@
 """GenerateStreamPipeline: orchestrates retrieval and streaming generation."""
 from __future__ import annotations
 
+import uuid
 from typing import Any, AsyncIterator
 
 from ezrag.core.errors import GenerationError, PipelineError
 from ezrag.core.pipeline.retrieval import retrieve_context
 from ezrag.core.ports.embeddings import EmbeddingPort
-from ezrag.core.ports.events import EventSink, NoopEventSink
+from ezrag.core.ports.events import EventContext, EventEmitter, EventSink, NoopEventSink, SafeEventSink
 from ezrag.core.ports.reranker import RerankerPort
 from ezrag.core.ports.vector_store import VectorStorePort
 from ezrag.core.validation import validate_query, validate_top_k
@@ -48,6 +49,10 @@ class GenerateStreamPipeline:
                 "Streaming generation is not supported by the configured generator."
             )
 
+        ctx = EventContext(correlation_id=str(uuid.uuid4()), pipeline="generate_stream")
+        safe_sink = SafeEventSink(self._events)
+        emitter = EventEmitter(sink=safe_sink, context=ctx)
+
         sources = await retrieve_context(
             embedder=self._embedder,
             store=self._store,
@@ -55,11 +60,13 @@ class GenerateStreamPipeline:
             text=text,
             top_k=top_k,
             namespace=namespace,
+            event_sink=safe_sink,
+            event_context=ctx,
         )
 
         context = [s.content for s in sources]
 
-        return self._stream(text, context, sources, namespace)
+        return self._stream(text, context, sources, namespace, emitter, ctx)
 
     async def _stream(
         self,
@@ -67,22 +74,29 @@ class GenerateStreamPipeline:
         context: list[str],
         sources: list[Any],
         namespace: str | None,
+        emitter: EventEmitter,
+        ctx: EventContext,
     ) -> AsyncIterator[str]:
         assert self._generator is not None  # guarded by run() before calling _stream
-        await self._events.emit(
+        await emitter.emit(
             "generate.stream.started",
-            {"text": text, "sources": sources, "namespace": namespace},
+            payload={"source_count": len(sources), "namespace": namespace},
         )
 
         token_count = 0
         try:
             async for token in self._generator.generate_stream(text, context):
                 token_count += 1
+                if ctx.emit_stream_tokens:
+                    await emitter.emit(
+                        "generate.stream.token",
+                        payload={"token_index": token_count},
+                    )
                 yield token
         except Exception as exc:
             raise GenerationError(str(exc)) from exc
 
-        await self._events.emit(
+        await emitter.emit(
             "generate.stream.completed",
-            {"result_count": len(sources), "token_count": token_count, "namespace": namespace},
+            payload={"source_count": len(sources), "token_count": token_count, "namespace": namespace},
         )

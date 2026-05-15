@@ -117,8 +117,8 @@ async def test_generate_stream_emits_started_before_first_token() -> None:
             yield "token"
 
     class CapturingEventSink:
-        async def emit(self, event: str, payload: object) -> None:
-            log.append(event)
+        async def emit(self, event) -> None:  # type: ignore[override]
+            log.append(event.name)
 
     client = RAGClient(
         generator=OrderCapturingGenerator(),  # type: ignore[arg-type]
@@ -146,8 +146,8 @@ async def test_generate_stream_started_event_contains_sources() -> None:
     payloads: list[tuple[str, object]] = []
 
     class CapturingEventSink:
-        async def emit(self, event: str, payload: object) -> None:
-            payloads.append((event, payload))
+        async def emit(self, event) -> None:  # type: ignore[override]
+            payloads.append((event.name, event.payload))
 
     client = RAGClient(
         generator=StubStreamingGenerator(),  # type: ignore[arg-type]
@@ -159,7 +159,7 @@ async def test_generate_stream_started_event_contains_sources() -> None:
 
     started_payloads = [p for name, p in payloads if name == "generate.stream.started"]
     assert len(started_payloads) == 1
-    assert "sources" in started_payloads[0]  # type: ignore[operator]
+    assert "source_count" in started_payloads[0]  # type: ignore[operator]
 
 
 # ---------------------------------------------------------------------------
@@ -205,3 +205,91 @@ async def test_generate_stream_generation_error_preserves_original_message() -> 
     with pytest.raises(GenerationError, match="quota exceeded"):
         async for _ in await client.generate_stream("query"):  # type: ignore[attr-defined]
             pass
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Task 3.5 RED: structured stream events — RagEvent, correlation, token suppression
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_emits_rag_events_with_shared_correlation_id() -> None:
+    """All stream events must be RagEvent instances sharing one correlation_id."""
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    client = RAGClient(
+        generator=StubStreamingGenerator(["tok"]),  # type: ignore[arg-type]
+        event_sink=RecordingSink(),
+    )
+    await client.ingest([Document(content="stream test doc", id="st-1")])
+    async for _ in await client.generate_stream("stream query"):  # type: ignore[attr-defined]
+        pass
+
+    stream_events = [e for e in events if "stream" in e.name]
+    assert all(isinstance(e, RagEvent) for e in stream_events)
+    assert len({e.correlation_id for e in stream_events}) == 1
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_does_not_emit_per_token_events() -> None:
+    """generate.stream.token events must NOT be emitted by default."""
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    client = RAGClient(
+        generator=StubStreamingGenerator(["tok1", "tok2", "tok3"]),  # type: ignore[arg-type]
+        event_sink=RecordingSink(),
+    )
+    await client.ingest([Document(content="no token events doc", id="nte-1")])
+    async for _ in await client.generate_stream("no tokens please"):  # type: ignore[attr-defined]
+        pass
+
+    token_events = [e for e in events if e.name == "generate.stream.token"]
+    assert token_events == [], f"Expected no token events, got: {[e.name for e in token_events]}"
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_events_payload_has_source_count_not_raw_text() -> None:
+    """Stream events payload must use source_count and NOT include raw text."""
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    client = RAGClient(
+        generator=StubStreamingGenerator(["tok"]),  # type: ignore[arg-type]
+        event_sink=RecordingSink(),
+    )
+    await client.ingest([Document(content="payload privacy doc", id="pp-1")])
+    raw_query = "my private stream query"
+    async for _ in await client.generate_stream(raw_query):  # type: ignore[attr-defined]
+        pass
+
+    for event in events:
+        assert raw_query not in event.payload.values(), (
+            f"Event '{event.name}' leaks raw text in payload"
+        )
+
+    completed = [e for e in events if e.name == "generate.stream.completed"]
+    assert len(completed) == 1
+    assert "source_count" in completed[0].payload or "token_count" in completed[0].payload

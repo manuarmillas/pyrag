@@ -121,6 +121,157 @@ def test_streaming_generator_port_is_adapter_free() -> None:
             )
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Task 1.1 RED: RagEvent, EventContext, EventSink v2, SafeEventSink contracts
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+def test_rag_event_is_dataclass_with_required_fields() -> None:
+    """RagEvent must be a dataclass with name, correlation_id, pipeline, ts, payload."""
+    import dataclasses
+
+    from ezrag.core.ports.events import RagEvent
+
+    fields = {f.name for f in dataclasses.fields(RagEvent)}
+    assert "name" in fields
+    assert "correlation_id" in fields
+    assert "pipeline" in fields
+    assert "ts" in fields
+    assert "payload" in fields
+
+
+def test_rag_event_optional_fields() -> None:
+    """RagEvent must have optional step and error fields."""
+    import dataclasses
+
+    from ezrag.core.ports.events import RagEvent
+
+    fields = {f.name: f for f in dataclasses.fields(RagEvent)}
+    assert "step" in fields
+    assert "error" in fields
+    # step and error must default to None
+    assert fields["step"].default is None
+    assert fields["error"].default is None
+
+
+def test_rag_event_can_be_constructed_with_required_fields() -> None:
+    """RagEvent can be constructed using only required fields."""
+    from ezrag.core.ports.events import RagEvent
+
+    event = RagEvent(name="query.started", correlation_id="abc-123", pipeline="query")
+    assert event.name == "query.started"
+    assert event.correlation_id == "abc-123"
+    assert event.pipeline == "query"
+    assert event.step is None
+    assert event.error is None
+    assert isinstance(event.payload, dict)
+    assert isinstance(event.ts, float)
+
+
+def test_event_context_is_dataclass_with_required_fields() -> None:
+    """EventContext must have correlation_id, pipeline, and emit_stream_tokens."""
+    import dataclasses
+
+    from ezrag.core.ports.events import EventContext
+
+    fields = {f.name for f in dataclasses.fields(EventContext)}
+    assert "correlation_id" in fields
+    assert "pipeline" in fields
+    assert "emit_stream_tokens" in fields
+
+
+def test_event_context_emit_stream_tokens_defaults_false() -> None:
+    """emit_stream_tokens must default to False."""
+    import dataclasses
+
+    from ezrag.core.ports.events import EventContext
+
+    fields = {f.name: f for f in dataclasses.fields(EventContext)}
+    assert fields["emit_stream_tokens"].default is False
+
+
+def test_event_sink_protocol_accepts_rag_event_argument() -> None:
+    """EventSink.emit must accept a single RagEvent argument."""
+    import inspect
+
+    from ezrag.core.ports.events import EventSink
+
+    sig = inspect.signature(EventSink.emit)
+    params = list(sig.parameters.keys())
+    # self + event
+    assert "event" in params
+    # must NOT accept (event: str, payload: dict) anymore — only RagEvent
+    assert "payload" not in params
+
+
+def test_event_emitter_class_exists_with_correct_constructor() -> None:
+    """EventEmitter must accept sink and context in __init__."""
+    import inspect
+
+    from ezrag.core.ports.events import EventEmitter
+
+    sig = inspect.signature(EventEmitter.__init__)
+    assert "sink" in sig.parameters
+    assert "context" in sig.parameters
+
+
+def test_event_emitter_has_async_emit_method() -> None:
+    """EventEmitter.emit must be async."""
+    import inspect
+
+    from ezrag.core.ports.events import EventEmitter
+
+    assert hasattr(EventEmitter, "emit")
+    assert inspect.iscoroutinefunction(EventEmitter.emit)
+
+
+def test_safe_event_sink_swallows_exceptions() -> None:
+    """SafeEventSink must catch exceptions raised by wrapped sink."""
+    import asyncio
+
+    from ezrag.core.ports.events import RagEvent, SafeEventSink
+
+    class FaultySink:
+        async def emit(self, event: RagEvent) -> None:
+            raise RuntimeError("sink exploded")
+
+    safe = SafeEventSink(FaultySink())
+    event = RagEvent(name="x", correlation_id="id", pipeline="test")
+    # Must not raise
+    asyncio.run(safe.emit(event))
+
+
+def test_safe_event_sink_passes_event_to_wrapped_sink() -> None:
+    """SafeEventSink must pass the exact RagEvent to the underlying sink."""
+    import asyncio
+
+    from ezrag.core.ports.events import RagEvent, SafeEventSink
+
+    received: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            received.append(event)
+
+    safe = SafeEventSink(RecordingSink())
+    event = RagEvent(name="test.event", correlation_id="cid", pipeline="test")
+    asyncio.run(safe.emit(event))
+    assert len(received) == 1
+    assert received[0] is event
+
+
+def test_noop_event_sink_accepts_rag_event() -> None:
+    """NoopEventSink.emit must accept a RagEvent argument."""
+    import asyncio
+
+    from ezrag.core.ports.events import NoopEventSink, RagEvent
+
+    sink = NoopEventSink()
+    event = RagEvent(name="noop.test", correlation_id="x", pipeline="noop")
+    # Must not raise
+    asyncio.run(sink.emit(event))
+
+
 def test_core_ports_do_not_import_adapters() -> None:
     """Core boundary: ezrag.core must NOT import ezrag.adapters."""
     import ast

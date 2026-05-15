@@ -185,3 +185,87 @@ async def test_query_does_not_call_generator_even_if_provided() -> None:
     assert calls == [], f"query() called generator unexpectedly: {calls}"
     # generated_answer must be None since query no longer generates
     assert result.generated_answer is None
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Task 3.3 RED: structured query events — RagEvent, correlation, privacy, failure
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_query_emits_rag_events_with_shared_correlation_id() -> None:
+    """All query events must be RagEvent instances sharing one correlation_id per run."""
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    client = RAGClient(event_sink=RecordingSink())
+    await client.ingest([Document(content="Query event test.", id="qe-1")])
+    await client.query("event test", top_k=1)
+
+    assert all(isinstance(e, RagEvent) for e in events)
+    query_events = [e for e in events if e.pipeline == "query"]
+    correlation_ids = {e.correlation_id for e in query_events}
+    assert len(correlation_ids) == 1
+
+
+@pytest.mark.asyncio
+async def test_query_event_payload_has_text_length_not_raw_text() -> None:
+    """Query event payload must include text_length and NOT include raw text."""
+    from ezrag import RAGClient
+    from ezrag.core.models import Document
+    from ezrag.core.ports.events import RagEvent
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    client = RAGClient(event_sink=RecordingSink())
+    await client.ingest([Document(content="Privacy test doc.", id="priv-q")])
+    raw_query = "my private search query"
+    await client.query(raw_query, top_k=1)
+
+    started = [e for e in events if e.name == "query.started"]
+    assert len(started) == 1
+    assert "text_length" in started[0].payload
+    assert raw_query not in started[0].payload.values()
+
+
+@pytest.mark.asyncio
+async def test_query_emits_failed_event_on_store_error() -> None:
+    """query.failed must be emitted before raising on store error."""
+    from ezrag import RAGClient
+    from ezrag.core.errors import VectorStoreError
+    from ezrag.core.ports.events import RagEvent
+    from ezrag.adapters.embeddings.fake import FakeEmbedder
+
+    class BrokenStore:
+        async def upsert(self, vectors): pass
+        async def search(self, vector, *, top_k=5, namespace=None, filter=None):
+            raise RuntimeError("store exploded")
+
+    events: list[RagEvent] = []
+
+    class RecordingSink:
+        async def emit(self, event: RagEvent) -> None:
+            events.append(event)
+
+    client = RAGClient(
+        embedder=FakeEmbedder(),
+        store=BrokenStore(),  # type: ignore[arg-type]
+        event_sink=RecordingSink(),
+    )
+
+    with pytest.raises(VectorStoreError):
+        await client.query("failing query")
+
+    failed = [e for e in events if "failed" in e.name]
+    assert len(failed) >= 1

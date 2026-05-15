@@ -618,3 +618,377 @@ class TestOpenAIPgVectorExample:
         source = Path("examples/openai_pgvector.py").read_text()
         assert "PgVectorStore" in source, "openai_pgvector.py must use PgVectorStore"
         assert "OpenAIEmbedder" in source, "openai_pgvector.py must use OpenAIEmbedder"
+
+
+# ---------------------------------------------------------------------------
+# Task 1.3 — fastapi_postgres_sink.py behavioral stubs
+# ---------------------------------------------------------------------------
+
+
+def _make_fake_fastapi_app() -> MagicMock:
+    """Minimal FastAPI app mock with state attribute."""
+    app = MagicMock()
+    app.state = MagicMock()
+    return app
+
+
+def _make_fake_fastapi_modules() -> tuple[types.ModuleType, types.ModuleType]:
+    """Return (fake_fastapi, fake_asyncpg) sys.modules stubs."""
+    fake_fastapi = types.ModuleType("fastapi")
+    fake_fastapi.FastAPI = MagicMock(return_value=_make_fake_fastapi_app())  # type: ignore[attr-defined]
+    fake_fastapi.Request = MagicMock()  # type: ignore[attr-defined]
+    fake_asyncpg = types.ModuleType("asyncpg")
+    fake_asyncpg.create_pool = AsyncMock(return_value=AsyncMock())  # type: ignore[attr-defined]
+    return fake_fastapi, fake_asyncpg
+
+
+def _make_fake_google_modules() -> tuple[types.ModuleType, types.ModuleType, types.ModuleType]:
+    """Return (fake_google, fake_cloud, fake_firestore_mod) sys.modules stubs."""
+    fake_google = types.ModuleType("google")
+    fake_cloud = types.ModuleType("google.cloud")
+    fake_firestore_mod = types.ModuleType("google.cloud.firestore")
+    fake_async_client_cls = MagicMock(name="AsyncClient")
+    fake_firestore_mod.AsyncClient = fake_async_client_cls  # type: ignore[attr-defined]
+    fake_google.cloud = fake_cloud  # type: ignore[attr-defined]
+    fake_cloud.firestore = fake_firestore_mod  # type: ignore[attr-defined]
+    return fake_google, fake_cloud, fake_firestore_mod
+
+
+def _inject_modules(modules: dict[str, types.ModuleType]) -> dict[str, types.ModuleType | None]:
+    """Inject modules into sys.modules; return previous state for restore."""
+    prev: dict[str, types.ModuleType | None] = {}
+    for key, mod in modules.items():
+        prev[key] = sys.modules.get(key)
+        sys.modules[key] = mod
+    return prev
+
+
+def _restore_modules(prev: dict[str, types.ModuleType | None]) -> None:
+    """Restore sys.modules to state captured by _inject_modules."""
+    for key, original in prev.items():
+        if original is None:
+            sys.modules.pop(key, None)
+        else:
+            sys.modules[key] = original
+
+
+def _load_example(name: str, path: str) -> types.ModuleType:
+    """Dynamically load an example file as a module."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    return module
+
+
+class _StubAsyncpgPool:
+    """Minimal asyncpg pool stub for testing PostgresEventSink."""
+
+    def __init__(self) -> None:
+        self.closed = False
+        self.executed: list[tuple[str, Any]] = []
+
+    async def execute(self, sql: str, *args: Any) -> str:
+        self.executed.append((sql, args))
+        return "INSERT 0 1"
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class TestFastapiPostgresSinkExample:
+    """Scenario: FastAPI Postgres EventSink example.
+
+    GIVEN the example file exists,
+    WHEN PostgresEventSink.emit() is called with a RagEvent stub,
+    THEN it serializes the event fields and calls pool.execute() without real Postgres.
+    AND the example uses lifespan + event_sink= wiring.
+    """
+
+    def test_example_file_exists(self) -> None:
+        from pathlib import Path
+        assert Path("examples/fastapi_postgres_sink.py").exists(), (
+            "examples/fastapi_postgres_sink.py must exist"
+        )
+
+    def test_example_source_has_lifespan_and_event_sink_wiring(self) -> None:
+        """Source check: lifespan decorator and rag(event_sink=...) present."""
+        from pathlib import Path
+        source = Path("examples/fastapi_postgres_sink.py").read_text()
+        assert "asynccontextmanager" in source, (
+            "fastapi_postgres_sink.py must use @asynccontextmanager lifespan"
+        )
+        assert "event_sink=" in source, (
+            "fastapi_postgres_sink.py must pass event_sink= to rag()"
+        )
+
+    @pytest.mark.asyncio
+    async def test_postgres_sink_emit_calls_pool_execute(self) -> None:
+        """Scenario: emitting event persists into Postgres via pool.execute()."""
+        from ezrag import RagEvent
+
+        fake_fastapi, fake_asyncpg = _make_fake_fastapi_modules()
+        fake_pool = _StubAsyncpgPool()
+        fake_asyncpg.create_pool = AsyncMock(return_value=fake_pool)  # type: ignore[attr-defined]
+
+        prev = _inject_modules({"fastapi": fake_fastapi, "asyncpg": fake_asyncpg})
+        try:
+            module = _load_example("fastapi_postgres_sink_example", "examples/fastapi_postgres_sink.py")
+            sink = module.PostgresEventSink(pool=fake_pool)
+            event = RagEvent(
+                name="query.complete",
+                correlation_id="corr-123",
+                pipeline="rag",
+                step="query",
+                payload={"query": "test"},
+            )
+            await sink.emit(event)
+
+            assert len(fake_pool.executed) >= 1, (
+                "PostgresEventSink.emit() must call pool.execute() at least once"
+            )
+            sql, _args = fake_pool.executed[0]
+            assert "INSERT" in sql.upper(), "pool.execute() must use an INSERT statement"
+        finally:
+            _restore_modules(prev)
+
+    @pytest.mark.asyncio
+    async def test_postgres_sink_emit_includes_event_fields(self) -> None:
+        """Triangulation: emit() serializes correlation_id and event name into SQL args."""
+        from ezrag import RagEvent
+
+        fake_fastapi, fake_asyncpg = _make_fake_fastapi_modules()
+        fake_pool = _StubAsyncpgPool()
+        fake_asyncpg.create_pool = AsyncMock(return_value=fake_pool)  # type: ignore[attr-defined]
+
+        prev = _inject_modules({"fastapi": fake_fastapi, "asyncpg": fake_asyncpg})
+        try:
+            module = _load_example("fastapi_postgres_sink_example2", "examples/fastapi_postgres_sink.py")
+            sink = module.PostgresEventSink(pool=fake_pool)
+            event = RagEvent(
+                name="ingest.complete",
+                correlation_id="corr-456",
+                pipeline="rag",
+                step="ingest",
+                payload={"count": 3},
+            )
+            await sink.emit(event)
+
+            assert len(fake_pool.executed) >= 1
+            _, args = fake_pool.executed[0]
+            flat_args = str(args)
+            assert "corr-456" in flat_args or "ingest.complete" in flat_args, (
+                "emit() must pass correlation_id or event name as SQL parameter"
+            )
+        finally:
+            _restore_modules(prev)
+
+
+# ---------------------------------------------------------------------------
+# Task 1.4 — fastapi_firestore_sink.py behavioral stubs
+# ---------------------------------------------------------------------------
+
+
+class _StubFirestoreClient:
+    """Minimal Firestore async client stub for testing FirestoreEventSink."""
+
+    def __init__(self) -> None:
+        self.docs_added: list[dict[str, Any]] = []
+
+    def collection(self, name: str) -> "_StubCollection":
+        return _StubCollection(self.docs_added)
+
+
+class _StubCollection:
+    def __init__(self, docs_added: list[dict[str, Any]]) -> None:
+        self._docs = docs_added
+
+    def document(self, doc_id: str | None = None) -> "_StubDocRef":
+        return _StubDocRef(self._docs)
+
+
+class _StubDocRef:
+    def __init__(self, docs_added: list[dict[str, Any]]) -> None:
+        self._docs = docs_added
+
+    async def set(self, data: dict[str, Any]) -> None:
+        self._docs.append(data)
+
+
+class TestFastapiFirestoreSinkExample:
+    """Scenario: FastAPI Firestore EventSink example.
+
+    GIVEN the example file exists,
+    WHEN FirestoreEventSink.emit() is called with a RagEvent stub,
+    THEN it serializes event fields and calls firestore document.set() without real Firestore.
+    AND the example uses lifespan + event_sink= wiring.
+    """
+
+    def test_example_file_exists(self) -> None:
+        from pathlib import Path
+        assert Path("examples/fastapi_firestore_sink.py").exists(), (
+            "examples/fastapi_firestore_sink.py must exist"
+        )
+
+    def test_example_source_has_lifespan_and_event_sink_wiring(self) -> None:
+        """Source check: lifespan decorator and rag(event_sink=...) present."""
+        from pathlib import Path
+        source = Path("examples/fastapi_firestore_sink.py").read_text()
+        assert "asynccontextmanager" in source, (
+            "fastapi_firestore_sink.py must use @asynccontextmanager lifespan"
+        )
+        assert "event_sink=" in source, (
+            "fastapi_firestore_sink.py must pass event_sink= to rag()"
+        )
+
+    @pytest.mark.asyncio
+    async def test_firestore_sink_emit_calls_document_set(self) -> None:
+        """Scenario: emitting event persists to Firestore via document.set()."""
+        from ezrag import RagEvent
+
+        fake_google, fake_cloud, fake_firestore_mod = _make_fake_google_modules()
+        fake_fastapi, _ = _make_fake_fastapi_modules()
+
+        prev = _inject_modules({
+            "google": fake_google,
+            "google.cloud": fake_cloud,
+            "google.cloud.firestore": fake_firestore_mod,
+            "fastapi": fake_fastapi,
+        })
+        try:
+            module = _load_example("fastapi_firestore_sink_example", "examples/fastapi_firestore_sink.py")
+            stub_client = _StubFirestoreClient()
+            sink = module.FirestoreEventSink(client=stub_client, collection="rag_events")
+            event = RagEvent(
+                name="query.complete",
+                correlation_id="corr-789",
+                pipeline="rag",
+                step="query",
+                payload={"query": "test"},
+            )
+            await sink.emit(event)
+
+            assert len(stub_client.docs_added) >= 1, (
+                "FirestoreEventSink.emit() must call document.set() at least once"
+            )
+        finally:
+            _restore_modules(prev)
+
+
+    @pytest.mark.asyncio
+    async def test_firestore_sink_emit_includes_event_fields(self) -> None:
+        """Triangulation: document.set() data contains correlation_id and event name."""
+        from ezrag import RagEvent
+
+        fake_google, fake_cloud, fake_firestore_mod = _make_fake_google_modules()
+        fake_fastapi, _ = _make_fake_fastapi_modules()
+
+        prev = _inject_modules({
+            "google": fake_google,
+            "google.cloud": fake_cloud,
+            "google.cloud.firestore": fake_firestore_mod,
+            "fastapi": fake_fastapi,
+        })
+        try:
+            module = _load_example("fastapi_firestore_sink_example2", "examples/fastapi_firestore_sink.py")
+            stub_client = _StubFirestoreClient()
+            sink = module.FirestoreEventSink(client=stub_client, collection="rag_events")
+            event = RagEvent(
+                name="ingest.complete",
+                correlation_id="corr-abc",
+                pipeline="rag",
+                step="ingest",
+                payload={"count": 5},
+            )
+            await sink.emit(event)
+
+            assert len(stub_client.docs_added) >= 1
+            doc_data = stub_client.docs_added[0]
+            assert "corr-abc" in str(doc_data) or "ingest.complete" in str(doc_data), (
+                "Firestore document data must contain correlation_id or event name"
+            )
+        finally:
+            _restore_modules(prev)
+
+
+# ---------------------------------------------------------------------------
+# Task — firestore_trigger_ingest.py source contract
+# ---------------------------------------------------------------------------
+
+
+class TestFirestoreTriggerIngestExample:
+    """Scenario: Firestore trigger example indexes source docs with ezrag.
+
+    GIVEN a Firestore on-create Cloud Function example,
+    WHEN we inspect the source,
+    THEN it must show a Firestore trigger, ezrag ingest usage, and a separate
+    vector collection boundary to avoid retrigger loops.
+    """
+
+    def test_example_file_exists(self) -> None:
+        from pathlib import Path
+
+        assert Path("examples/firestore_trigger_ingest.py").exists(), (
+            "examples/firestore_trigger_ingest.py must exist"
+        )
+
+    def test_example_uses_firestore_trigger_and_ingest(self) -> None:
+        from pathlib import Path
+
+        source = Path("examples/firestore_trigger_ingest.py").read_text()
+        assert "@functions_framework.cloud_event" in source, (
+            "firestore_trigger_ingest.py must expose a CloudEvent trigger"
+        )
+        assert "await sdk.ingest([document]" in source, (
+            "firestore_trigger_ingest.py must use ezrag ingest() inside the function"
+        )
+        assert "FirestoreVectorStore" in source, (
+            "firestore_trigger_ingest.py must store vectors with FirestoreVectorStore"
+        )
+
+    def test_example_mentions_separate_vector_collection_boundary(self) -> None:
+        from pathlib import Path
+
+        source = Path("examples/firestore_trigger_ingest.py").read_text().lower()
+        assert "separate" in source and "vector collection" in source, (
+            "firestore_trigger_ingest.py must document the separate vector collection boundary"
+        )
+
+
+class TestFirestoreTriggerIngestWithEventsExample:
+    """Scenario: Firestore trigger example with EventSink.
+
+    GIVEN a Firestore on-create Cloud Function example with observability,
+    WHEN we inspect the source,
+    THEN it must show EventSink wiring plus the same source/vector/events
+    collection separation boundary.
+    """
+
+    def test_example_file_exists(self) -> None:
+        from pathlib import Path
+
+        assert Path("examples/firestore_trigger_ingest_with_events.py").exists(), (
+            "examples/firestore_trigger_ingest_with_events.py must exist"
+        )
+
+    def test_example_uses_eventsink_and_ingest(self) -> None:
+        from pathlib import Path
+
+        source = Path("examples/firestore_trigger_ingest_with_events.py").read_text()
+        assert "class FirestoreEventSink" in source, (
+            "firestore_trigger_ingest_with_events.py must define a FirestoreEventSink"
+        )
+        assert "event_sink=event_sink" in source, (
+            "firestore_trigger_ingest_with_events.py must inject event_sink into rag()"
+        )
+        assert "await sdk.ingest([document]" in source, (
+            "firestore_trigger_ingest_with_events.py must use ezrag ingest()"
+        )
+
+    def test_example_explains_collection_boundaries(self) -> None:
+        from pathlib import Path
+
+        source = Path("examples/firestore_trigger_ingest_with_events.py").read_text().lower()
+        assert "source documents" in source and "vector documents" in source and "event documents" in source, (
+            "firestore_trigger_ingest_with_events.py must explain separate source/vector/event collections"
+        )

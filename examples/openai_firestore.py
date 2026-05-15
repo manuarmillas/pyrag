@@ -1,7 +1,7 @@
 """openai_firestore.py — OpenAI embedder + Firestore vector store.
 
 Prerequisites:
-  pip install "ezrag[openai]" "ezrag[firestore]"
+  pip install "ezrag[openai,gcp]"
   Set OPENAI_API_KEY and GCP_PROJECT in .env or environment.
   Create a GCP project with Firestore in Native mode.
   Create the required vector index (see docs/stores.md).

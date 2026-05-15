@@ -65,7 +65,7 @@ def test_firestore_module_imports_cleanly_when_google_deps_absent() -> None:
 
 
 def test_firestore_store_raises_missing_dependency_error_on_instantiation_when_google_absent() -> None:
-    """FirestoreVectorStore(...) must raise MissingDependencyError with ezrag[firestore] hint when google-cloud-firestore is absent."""
+    """FirestoreVectorStore(...) must raise MissingDependencyError with ezrag[gcp] hint when google-cloud-firestore is absent."""
     from ezrag.core.errors import MissingDependencyError
 
     mod_key = "ezrag.adapters.stores.firestore"
@@ -83,7 +83,7 @@ def test_firestore_store_raises_missing_dependency_error_on_instantiation_when_g
                 mp.setitem(sys.modules, k, v)
             mod = importlib.import_module(mod_key)
             mock_client = MagicMock()
-            with pytest.raises(MissingDependencyError, match="ezrag\\[firestore\\]"):
+            with pytest.raises(MissingDependencyError, match="ezrag\\[gcp\\]"):
                 mod.FirestoreVectorStore(client=mock_client)
     finally:
         if original is not None:
